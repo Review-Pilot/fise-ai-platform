@@ -188,3 +188,46 @@ test('Microsoft, Facebook and LinkedIn sign-in only show with keys and start a s
     assert.match(await bad.text(), /expired/);
   }
 });
+
+test('the multi-chatbot account gets a chatbot switcher, a remembered choice and a new-chatbot form', async () => {
+  const base = { website_url: 'https://example.invalid', status: 'ready', public_key: 'pk', plan_code: 'grow', ui_settings_json: '{}', conversations_used: 0, lead_count: 0 };
+  const bots = [{ ...base, id: 'bot-new', name: 'Second Bot', business_name: 'Biz Two' }, { ...base, id: 'bot-old', name: 'First Bot', business_name: 'Biz One' }];
+  const database = (email) => ({
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async first() { return sql.includes('FROM sessions JOIN users') ? { id: 'u', email, password_set: 1 } : null; },
+        async run() { return {}; },
+        async all() { return sql.includes('FROM chatbots c') ? { results: bots } : { results: [] }; },
+      };
+    },
+  });
+  const get = (email, path, cookie = 'fise_session=x') => worker.fetch(new Request(origin + path, { headers: { cookie } }), { DB: database(email) });
+
+  const first = await get('sebslabbert1@gmail.com', '/dashboard');
+  const firstHtml = await first.text();
+  assert.match(firstHtml, /class="dash-switcher"/);
+  assert.match(firstHtml, /href="\/dashboard\?bot=bot-new"/);
+  assert.match(firstHtml, /href="\/dashboard\?bot=bot-old"/);
+  assert.match(firstHtml, /\+ New chatbot/);
+  assert.match(firstHtml, /<h2>Second Bot<\/h2>/);
+  assert.doesNotMatch(firstHtml, /<h2>First Bot<\/h2>/, 'only the selected chatbot is shown');
+
+  const chosen = await get('sebslabbert1@gmail.com', '/dashboard?bot=bot-old');
+  const chosenHtml = await chosen.text();
+  assert.match(chosenHtml, /<h2>First Bot<\/h2>/);
+  assert.doesNotMatch(chosenHtml, /<h2>Second Bot<\/h2>/);
+  assert.match(chosen.headers.get('set-cookie'), /fise_bot=bot-old/);
+
+  const remembered = await (await get('sebslabbert1@gmail.com', '/dashboard', 'fise_session=x; fise_bot=bot-old')).text();
+  assert.match(remembered, /<h2>First Bot<\/h2>/, 'the last chosen chatbot is remembered');
+
+  const fresh = await (await get('sebslabbert1@gmail.com', '/dashboard?new=1')).text();
+  assert.match(fresh, /Create your chatbot/);
+  assert.match(fresh, /action="\/api\/chatbots"/);
+  assert.doesNotMatch(fresh, /<h2>First Bot<\/h2>/);
+
+  const ordinary = await (await get('someone@example.invalid', '/dashboard?new=1')).text();
+  assert.doesNotMatch(ordinary, /dash-switcher/, 'other accounts keep the one-chatbot experience');
+  assert.doesNotMatch(ordinary, /action="\/api\/chatbots"/);
+});

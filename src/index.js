@@ -7092,6 +7092,11 @@ var { handleWidgetApi, serveWidgetScript, serveWidgetTest, tailoredPopularQuesti
 var { handlePublicWebsite, readWebsiteContent, updateWebsiteContent, websiteFrameJavascript, submitContactRequest, referenceStyles, requestedStyles } = WebsiteModule;
 var { handleWebsiteStudioApi, serveWebsiteMedia, showWebsiteEditor, showStudioWebsitePreview, websiteQueueHandler, websiteStudioJavascript } = StudioModule;
 var html = String.raw;
+function multiChatbotEnabled(user, env) {
+  const allowed = `${String(env?.FISE_MULTI_CHATBOT_EMAILS || "")},sebslabbert1@gmail.com`.split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
+  return allowed.includes(String(user?.email || "").trim().toLowerCase());
+}
+__name(multiChatbotEnabled, "multiChatbotEnabled");
 async function isFiseStudioAdmin(user, env) {
   if (!user) return false;
   const email = String(user.email || "").trim().toLowerCase();
@@ -7783,7 +7788,7 @@ function fiseEmailFooter(origin) {
   return '<div style="margin-top:34px;padding:34px 30px 24px;background:#000;color:#fff"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td width="33%" valign="top"><strong style="display:block;margin-bottom:16px;color:#fff">Product</strong>' + link("/#features", "Features") + link("/#clients", "Our Clients") + link("/#pricing", "Pricing") + '</td><td width="33%" valign="top"><strong style="display:block;margin-bottom:16px;color:#fff">Company</strong>' + link("/about", "About") + link("/blog", "Blog") + link("/contact", "Contact") + link("/help", "Help") + '</td><td width="34%" valign="top"><strong style="display:block;margin-bottom:16px;color:#fff">Legal</strong>' + link("/privacy-policy", "Privacy Policy") + link("/cookies", "Cookies") + link("/terms-and-conditions", "T&amp;C\'s") + '</td></tr></table><p style="margin:12px 0 30px;text-align:center"><a href="' + escapeHtml(base + "/dashboard") + '" style="display:inline-block;padding:12px 24px;border-radius:999px;color:#000;background:#fff;font-weight:bold;text-decoration:none">Chatbot</a></p><div style="padding-top:20px;border-top:1px solid #333;color:#fff;font-size:12px;line-height:1.6"><span>© 2026 Fise AI. All rights reserved.</span><span style="float:right">Built for businesses that care about every conversation.</span></div></div>';
 }
 __name(fiseEmailFooter, "fiseEmailFooter");
-var APP_ASSET_VERSION = "20260924-app5";
+var APP_ASSET_VERSION = "20260924-app6";
 function appHead(title) {
   return `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#FAFAFA"><title>${escapeHtml(title)} · Fise AI</title><link rel="icon" href="/favicon.png" type="image/png" sizes="256x256"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="preload" href="/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css?v=${APP_ASSET_VERSION}"><link rel="stylesheet" href="/dashboard-v2.css?v=${APP_ASSET_VERSION}">`;
 }
@@ -8361,11 +8366,12 @@ function dashboardWhatsNew() {
   return `<section class="app-card app-whatsnew" aria-labelledby="whats-new-title"><div class="app-card-head"><h2 id="whats-new-title">What’s new</h2><a href="/#insights">All updates</a></div><ul>${items}</ul></section>`;
 }
 __name(dashboardWhatsNew, "dashboardWhatsNew");
-function dashboardPage(user, chatbots, platformOrigin, message = "", isError = false, embedded = false, setupStage = "") {
+function dashboardPage(user, chatbots, platformOrigin, message = "", isError = false, embedded = false, setupStage = "", selectedBotId = "", multi = false, showNew = false) {
   const notice = message ? html`<div class="alert ${isError ? "error" : "ok"}">
         ${escapeHtml(message)}
       </div>` : "";
-  const botList = chatbots.length && !setupStage ? chatbots.map(
+  const visibleBots = multi && selectedBotId ? chatbots.filter((bot) => bot.id === selectedBotId) : chatbots;
+  const botList = chatbots.length && !setupStage && !showNew ? visibleBots.map(
     (bot) => {
       const planCode = normalizedPlanCode(bot.plan_code);
       const conversationLimit = Number(bot.conversation_limit || planConversationLimit(planCode));
@@ -8459,7 +8465,8 @@ function dashboardPage(user, chatbots, platformOrigin, message = "", isError = f
             </div>`;
     }
   ).join("") + dashboardWhatsNew() : "";
-  const createPanel = chatbots.length ? setupStage ? renderSetupWizard(chatbots[0], setupStage, embedded) : "" : html`<section class="card onboarding-card">
+  const switcher = multi ? `<nav class="dash-switcher" aria-label="Your chatbots"><span class="dash-switcher-label">Chatbots</span>${chatbots.map((bot) => `<a class="dash-switcher-item${bot.id === selectedBotId && !showNew ? " is-active" : ""}" href="/dashboard?bot=${encodeURIComponent(bot.id)}${embedded ? "&embed=1" : ""}"${bot.id === selectedBotId && !showNew ? ' aria-current="page"' : ""}>${escapeHtml(bot.name || bot.business_name || "Chatbot")}</a>`).join("")}<a class="dash-switcher-new${showNew ? " is-active" : ""}" href="/dashboard?new=1${embedded ? "&embed=1" : ""}">+ New chatbot</a></nav>` : "";
+  const createPanel = chatbots.length && !showNew ? setupStage ? renderSetupWizard(chatbots.find((bot) => bot.id === selectedBotId) || chatbots[0], setupStage, embedded) : "" : html`<section class="card onboarding-card">
         <div class="onboarding-copy">
           <div class="eyebrow">Quick setup</div>
           <h2>Create your chatbot</h2>
@@ -8489,7 +8496,7 @@ function dashboardPage(user, chatbots, platformOrigin, message = "", isError = f
   const wrapDashboardPage = embedded ? embeddedDocumentPage : dashboardStandalonePage;
   return wrapDashboardPage(
     "Dashboard",
-    html(_g || (_g = __template([' <div class="app-pagehead">\n      <div><small>Account centre</small><h1>Dashboard</h1><p>Signed in as <strong>', '</strong></p></div>\n      <span class="app-avatar" aria-hidden="true">', '</span>\n    </div>\n    <main class="wrap dashboard-main">\n      ', '\n      <div class="dashboard-shell">', "", '</div>\n      <script src="/dashboard-progress.js" defer><\/script>\n    </main>'])), escapeHtml(user.email), escapeHtml(String(user.email || "F").charAt(0).toUpperCase()), notice, botList, createPanel)
+    html(_g || (_g = __template([' <div class="app-pagehead">\n      <div><small>Account centre</small><h1>Dashboard</h1><p>Signed in as <strong>', '</strong></p></div>\n      <span class="app-avatar" aria-hidden="true">', '</span>\n    </div>\n    <main class="wrap dashboard-main">\n      ', '\n      <div class="dashboard-shell">', "", '</div>\n      <script src="/dashboard-progress.js" defer><\/script>\n    </main>'])), escapeHtml(user.email), escapeHtml(String(user.email || "F").charAt(0).toUpperCase()), notice + switcher, botList, createPanel)
   );
 }
 __name(dashboardPage, "dashboardPage");
@@ -9509,8 +9516,13 @@ async function showDashboard(request, env) {
     conversation_limit: planConversationLimit(bot.plan_code)
   }));
   let setupStage = "";
-  const setupBot = dashboardBots[0];
-  if (setupBot) {
+  const multiEnabled = multiChatbotEnabled(user, env);
+  const botParam = url.searchParams.get("bot") || "";
+  const savedBot = cookieValue(request, "fise_bot") || "";
+  const showNew = multiEnabled && url.searchParams.get("new") === "1";
+  const selectedBot = multiEnabled && (dashboardBots.find((bot) => bot.id === botParam) || dashboardBots.find((bot) => bot.id === savedBot)) || dashboardBots[0];
+  const setupBot = selectedBot;
+  if (setupBot && !showNew) {
     let rawUi = {};
     try {
       const parsed = JSON.parse(setupBot.ui_settings_json || "{}");
@@ -9547,9 +9559,15 @@ async function showDashboard(request, env) {
     message,
     isError,
     embedded,
-    setupStage
+    setupStage,
+    selectedBot?.id || "",
+    multiEnabled,
+    showNew
   );
-  return embedded ? embeddedHtmlResponse(content) : htmlResponse(content);
+  const response = embedded ? embeddedHtmlResponse(content) : htmlResponse(content);
+  if (multiEnabled && botParam && selectedBot && selectedBot.id === botParam)
+    response.headers.append("set-cookie", `fise_bot=${encodeURIComponent(botParam)}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
+  return response;
 }
 __name(showDashboard, "showDashboard");
 function dashboardProgressJavascript() {
@@ -10584,13 +10602,15 @@ async function createChatbot(request, env) {
     return redirect(
       dashboardReturnUrl(request, { error: "OpenAI is not configured." })
     );
-  const existing = await env.DB.prepare(
-    "SELECT id FROM chatbots WHERE user_id = ? LIMIT 1"
-  ).bind(user.id).first();
-  if (existing)
-    return redirect(
-      dashboardReturnUrl(request, { error: "This testing version currently allows one chatbot per account." })
-    );
+  if (!multiChatbotEnabled(user, env)) {
+    const existing = await env.DB.prepare(
+      "SELECT id FROM chatbots WHERE user_id = ? LIMIT 1"
+    ).bind(user.id).first();
+    if (existing)
+      return redirect(
+        dashboardReturnUrl(request, { error: "This testing version currently allows one chatbot per account." })
+      );
+  }
   let userPlanCode = "starter";
   try {
     const planRow = await env.DB.prepare(
@@ -10679,7 +10699,7 @@ async function createChatbot(request, env) {
       dashboardReturnUrl(request, { error: error.message || "The chatbot could not be created." })
     );
   }
-  return redirect(dashboardReturnUrl(request, { created: "1", setup: "scan" }));
+  return redirect(dashboardReturnUrl(request, { created: "1", setup: "scan", bot: chatbotId }));
 }
 __name(createChatbot, "createChatbot");
 const QUICKSTART_PHANTOM_EMAIL = "quickstart-phantom@fise.internal";
