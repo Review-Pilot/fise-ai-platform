@@ -213,6 +213,13 @@ test('the multi-chatbot account gets a chatbot switcher, a remembered choice and
   assert.match(firstHtml, /<h2>Second Bot<\/h2>/);
   assert.doesNotMatch(firstHtml, /<h2>First Bot<\/h2>/, 'only the selected chatbot is shown');
 
+  const dotted = await (await get('seb.slabbert1@gmail.com', '/dashboard')).text();
+  assert.match(dotted, /class="dash-switcher"/, 'Gmail dots do not matter: seb.slabbert1 is the same mailbox');
+  const plusTag = await (await get('Seb.Slabbert1+fise@googlemail.com', '/dashboard')).text();
+  assert.match(plusTag, /class="dash-switcher"/, 'Gmail +tags and googlemail.com are the same mailbox');
+  const lookalike = await (await get('sebslabbert1@example.invalid', '/dashboard')).text();
+  assert.doesNotMatch(lookalike, /class="dash-switcher"/, 'the dot rule only applies to Gmail addresses');
+
   const chosen = await get('sebslabbert1@gmail.com', '/dashboard?bot=bot-old');
   const chosenHtml = await chosen.text();
   assert.match(chosenHtml, /<h2>First Bot<\/h2>/);

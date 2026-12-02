@@ -7092,9 +7092,20 @@ var { handleWidgetApi, serveWidgetScript, serveWidgetTest, tailoredPopularQuesti
 var { handlePublicWebsite, readWebsiteContent, updateWebsiteContent, websiteFrameJavascript, submitContactRequest, referenceStyles, requestedStyles } = WebsiteModule;
 var { handleWebsiteStudioApi, serveWebsiteMedia, showWebsiteEditor, showStudioWebsitePreview, websiteQueueHandler, websiteStudioJavascript } = StudioModule;
 var html = String.raw;
+function canonicalMailbox(value) {
+  const email = String(value || "").trim().toLowerCase();
+  const at = email.lastIndexOf("@");
+  if (at < 1) return email;
+  let local = email.slice(0, at);
+  let domain = email.slice(at + 1);
+  if (domain === "googlemail.com") domain = "gmail.com";
+  if (domain === "gmail.com") local = local.split("+")[0].replaceAll(".", "");
+  return `${local}@${domain}`;
+}
+__name(canonicalMailbox, "canonicalMailbox");
 function multiChatbotEnabled(user, env) {
-  const allowed = `${String(env?.FISE_MULTI_CHATBOT_EMAILS || "")},sebslabbert1@gmail.com`.split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
-  return allowed.includes(String(user?.email || "").trim().toLowerCase());
+  const allowed = `${String(env?.FISE_MULTI_CHATBOT_EMAILS || "")},sebslabbert1@gmail.com`.split(",").map((value) => canonicalMailbox(value)).filter(Boolean);
+  return allowed.includes(canonicalMailbox(user?.email));
 }
 __name(multiChatbotEnabled, "multiChatbotEnabled");
 async function isFiseStudioAdmin(user, env) {
