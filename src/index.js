@@ -782,11 +782,80 @@ var ScannerModule = /* @__PURE__ */ (() => {
     return redirect2(dashboardReturnUrl(request, { scan: "started" }));
   }
   __name(startWebsiteScan2, "startWebsiteScan");
+  const FAVICON_MAX_BYTES = 262144;
+  function faviconCandidates(source, baseUrl) {
+    const candidates = [];
+    for (const match of String(source || "").matchAll(/<link\b[^>]*>/gi)) {
+      const tag = match[0];
+      const rel = (tag.match(/\brel\s*=\s*["']([^"']+)["']/i) || [])[1] || "";
+      if (/mask-icon/i.test(rel) || !/(?:^|\s)(?:shortcut\s+icon|icon|apple-touch-icon(?:-precomposed)?)(?:\s|$)/i.test(rel)) continue;
+      const href = (tag.match(/\bhref\s*=\s*["']([^"']+)["']/i) || [])[1];
+      if (!href || /^data:/i.test(href)) continue;
+      let url = "";
+      try {
+        url = new URL(href.replaceAll("&amp;", "&"), baseUrl).toString();
+      } catch {
+        continue;
+      }
+      const sizes = (tag.match(/\bsizes\s*=\s*["']([^"']+)["']/i) || [])[1] || "";
+      const size = Math.max(0, ...[...sizes.matchAll(/(\d+)x\d+/g)].map((item) => Number(item[1])));
+      const type = (tag.match(/\btype\s*=\s*["']([^"']+)["']/i) || [])[1] || "";
+      let score = Math.min(size, 512);
+      if (/apple-touch-icon/i.test(rel)) score += 1000;
+      if (/svg/i.test(type) || /\.svg(?:$|\?)/i.test(url)) score += 600;
+      if (/\.ico(?:$|\?)/i.test(url) || /icon$/i.test(type)) score -= 200;
+      candidates.push({ url, score });
+    }
+    candidates.sort((first, second) => second.score - first.score);
+    return candidates.map((item) => item.url);
+  }
+  __name(faviconCandidates, "faviconCandidates");
+  function detectIconType(buffer) {
+    const bytes = new Uint8Array(buffer.slice(0, 16));
+    const startsWith = (...values) => values.every((value, index) => bytes[index] === value);
+    if (startsWith(137, 80, 78, 71)) return "image/png";
+    if (startsWith(0, 0, 1, 0)) return "image/x-icon";
+    if (startsWith(255, 216, 255)) return "image/jpeg";
+    if (startsWith(71, 73, 70, 56)) return "image/gif";
+    if (startsWith(82, 73, 70, 70) && bytes[8] === 87 && bytes[9] === 69 && bytes[10] === 66 && bytes[11] === 80) return "image/webp";
+    const head = new TextDecoder().decode(buffer.slice(0, 1024)).trimStart().toLowerCase();
+    if ((head.startsWith("<svg") || head.startsWith("<?xml")) && head.includes("<svg")) return "image/svg+xml";
+    return "";
+  }
+  __name(detectIconType, "detectIconType");
+  async function captureFavicon2(env, chatbotId, rootUrl) {
+    if (!env?.FILES) return false;
+    try {
+      const origin = new URL(rootUrl).origin;
+      let candidates = [];
+      try {
+        const home = await fetchPublic(rootUrl, origin, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.2", env);
+        if (/text\/html|application\/xhtml\+xml/i.test(home.contentType)) candidates = faviconCandidates(new TextDecoder().decode(home.bytes), home.url);
+      } catch {
+      }
+      candidates.push(`${origin}/favicon.ico`);
+      for (const candidate of [...new Set(candidates)].slice(0, 5)) {
+        try {
+          const icon = await fetchPublic(candidate, "", "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5", env);
+          const type = detectIconType(icon.bytes);
+          if (!type || !icon.bytes.byteLength || icon.bytes.byteLength > FAVICON_MAX_BYTES) continue;
+          await env.FILES.put(`favicons/${chatbotId}`, icon.bytes, { httpMetadata: { contentType: type }, customMetadata: { source: icon.url.slice(0, 500) } });
+          return true;
+        } catch {
+        }
+      }
+    } catch (error) {
+      console.error("Favicon capture failed", error?.message || error);
+    }
+    return false;
+  }
+  __name(captureFavicon2, "captureFavicon");
   async function processDiscovery(body, env) {
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const job = await env.DB.prepare("SELECT status FROM crawl_jobs WHERE id=? AND chatbot_id=?").bind(body.jobId, body.chatbotId).first();
     if (!job || ["completed", "completed_with_errors"].includes(job.status)) return;
     await env.DB.prepare("UPDATE crawl_jobs SET status='discovering',updated_at=? WHERE id=?").bind(now, body.jobId).run();
+    await captureFavicon2(env, body.chatbotId, body.rootUrl);
     const urls = await discoverUrls(body.rootUrl, env);
     if (!urls.length) throw new Error("No public website pages were found");
     const messages = [];
@@ -989,7 +1058,7 @@ ${page.text}`;
     }
   }
   __name(queueHandler2, "queueHandler");
-  return { queueHandler: queueHandler2, renderScanControls: renderScanControls2, startWebsiteScan: startWebsiteScan2 };
+  return { queueHandler: queueHandler2, renderScanControls: renderScanControls2, startWebsiteScan: startWebsiteScan2, captureFavicon: captureFavicon2 };
 })();
 var FISE_WHATS_NEW = [
   { date: "2026-09-23", label: "Sep 2026", title: "Shareable full-screen chat links", text: "Send anyone a login-free link that opens your assistant full-screen \u2014 ideal for WhatsApp, email signatures and QR codes." },
@@ -1217,7 +1286,8 @@ var ChatModule = (() => {
       header_pattern: ["none", "circles", "pluses", "crosses", "lines"].includes(parsed.header_pattern) ? parsed.header_pattern : "circles",
       pattern_intensity: Math.max(0, Math.min(100, Number(parsed.pattern_intensity ?? 55))),
       header_gradient: parsed.header_gradient !== false,
-      allow_emoji: parsed.allow_emoji !== false
+      allow_emoji: parsed.allow_emoji !== false,
+      widget_icon: parsed.widget_icon === "favicon" ? "favicon" : "default"
     };
   }
   __name(parseUiSettings, "parseUiSettings");
@@ -1345,6 +1415,7 @@ var ChatModule = (() => {
       header_gradient: ui.header_gradient,
       lead_capture: growthAccess(bot) && Boolean(Number(bot.lead_capture_enabled)),
       lead_cta_label: bot.lead_cta_label || "Talk to us",
+      launcher_icon_url: ui.widget_icon === "favicon" ? `${new URL(request.url).origin}/api/widget/icon?key=${encodeURIComponent(key)}` : "",
       powered_by_url: FISE_WEBSITE_URL,
       widget_css: String(bot.widget_css || "").replace(/<\/?style\b[^>]*>/gi, "").replace(/@import\b[^;]*;?/gi, "").slice(0, 3e4)
     }, 200, corsHeaders(auth.origin));
@@ -2066,6 +2137,14 @@ Date: ${lead.created_at}`
 
     const panel = root.querySelector(".panel");
     const launcher = root.querySelector(".launcher");
+    if (config.launcher_icon_url) {
+      const siteIcon = document.createElement("img");
+      const defaultIcon = launcher.querySelector("svg");
+      siteIcon.alt = "";
+      siteIcon.style.cssText = "width:44px;height:44px;object-fit:contain;border-radius:12px;background:#fff;padding:5px;display:block;box-sizing:border-box";
+      siteIcon.addEventListener("load", () => { if (defaultIcon) defaultIcon.style.display = "none"; launcher.appendChild(siteIcon); }, { once: true });
+      siteIcon.src = config.launcher_icon_url;
+    }
     const callout = root.querySelector(".callout");
     const close = root.querySelector(".close");
     const quickActions = root.querySelector(".quick-actions");
@@ -2408,9 +2487,10 @@ Date: ${lead.created_at}`
         .powered{padding:7px 8px 9px;background:#fff;text-align:center}.powered a{display:inline-block;padding:6px 13px;border:2px solid #3a3a3a;border-radius:999px;color:#0a0a0a;background:#fff;text-decoration:none;font:850 10px/1 inherit;transition:transform .18s ease,box-shadow .18s ease}.powered a:hover{transform:translateY(-2px);box-shadow:0 7px 14px rgba(10,10,10,.12)}.lead-card{width:min(100%,560px);padding:17px;border:1.5px solid #c7cbd1;border-radius:16px;background:#fff;box-shadow:0 9px 24px rgba(10,10,10,.09)}.lead-card h3{margin:0 0 5px;font:850 16px inherit}.lead-card p{margin:0 0 12px;color:#676d77;font:500 11px/1.45 inherit}.lead-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.lead-grid .wide{grid-column:1/-1}.lead-card label{display:block;margin-bottom:5px;font:750 10px inherit}.lead-card input,.lead-card textarea{width:100%;padding:10px;border:1px solid #d1d1d1;border-radius:9px;outline:none}.lead-card input:focus,.lead-card textarea:focus{border-color:#8d939c;box-shadow:0 0 0 3px rgba(10,10,10,.07)}.lead-card textarea{min-height:70px;resize:vertical}.lead-submit{margin-top:10px;padding:11px 14px;border:0;border-radius:9px;color:#fff;background:#0a0a0a;cursor:pointer;font:800 11px inherit}.hidden{display:none!important}
         @media(max-width:700px){.panel.standard,.panel.large,.panel.fullscreen{inset:8px;width:auto;height:auto;max-height:none;transform:none;border-radius:17px}.head{grid-template-columns:auto 1fr auto;gap:5px;padding:8px}.history-trigger{min-width:0;padding:0 7px}.history-trigger span{display:none}.identity strong{max-width:150px;font-size:14px}.view-tools{gap:0}.view-control{width:34px}.messages{padding:14px}.daily-intro{padding:18px 6px}.daily-intro-video-shell{width:min(100%,470px)}.daily-intro-text,.welcome h2{font-size:24px}.question-grid,.standard .question-grid{grid-template-columns:1fr}.welcome{padding:14px 0}.bubble{max-width:94%}.tool span{display:none}.tool{width:36px;padding:0;justify-content:center}.lead-grid{grid-template-columns:1fr}.lead-grid .wide{grid-column:auto}.callout{right:14px;bottom:96px}.launcher{right:14px;bottom:14px;width:64px;height:64px}}@media(prefers-reduced-motion:reduce){.launcher:hover,.row,.daily-intro-text.typing:after,.intro-continue.ready,.welcome.animating .reveal-item{animation:none}.panel,.question,.powered a{transition:none}.welcome.animating .reveal-item{opacity:1}.daily-intro-video-shell,.daily-intro-video{transition:none}}
         ${String(config.widget_css || "").replace(/<\/?style\b[^>]*>/gi, "").replace(/@import\b[^;]*;?/gi, "")}
+        .launcher img.site-icon{width:44px;height:44px;object-fit:contain;transform:none;border-radius:10px}
       </style>
       <div class="callout">Ask ${name} for help</div>
-      <button class="launcher" type="button" aria-label="Open chat with ${name}"><img src="${api}/chatbot-v2-icon.png" alt=""></button>
+      <button class="launcher" type="button" aria-label="Open chat with ${name}"><img${config.launcher_icon_url ? ' class="site-icon"' : ""} src="${config.launcher_icon_url ? safe(config.launcher_icon_url) : api + "/chatbot-v2-icon.png"}" alt=""></button>
       <section class="panel ${safe(config.default_size || "large")}" aria-label="Chat with ${name}">
         <header class="head">
           <button class="history-trigger" type="button" title="New chat and chat history" aria-label="New chat and chat history"><span>New chat</span><svg viewBox="0 0 24 24"><path d="m7 9 5 5 5-5"/></svg></button>
@@ -2427,6 +2507,8 @@ Date: ${lead.created_at}`
         <div class="composer-wrap"><form class="composer"><input class="file-input hidden" type="file" accept=".pdf,.txt,.md,.doc,.docx,.rtf,.csv,.tsv,.xls,.xlsx,.ppt,.pptx"><div class="attachment-bar"><span class="attachment-name"></span><button class="remove-file" type="button">Remove</button></div><textarea class="input" maxlength="2000" rows="2" placeholder="Message ${name}\u2026" aria-label="Your message"></textarea><div class="composer-actions"><div class="tool-group"><button class="tool attach" type="button" title="Attach a file" aria-label="Attach a file"><svg viewBox="0 0 24 24"><path d="M21.4 11.6 12 21a6 6 0 0 1-8.5-8.5l9.1-9.1a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><button class="tool mic" type="button" title="Record a voice message" aria-label="Record a voice message"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button></div><button class="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M21.76 2.24a1 1 0 0 0-1.08-.22L2.62 9.22a1 1 0 0 0 .06 1.88l7.17 2.39 2.39 7.17a1 1 0 0 0 .91.68h.04a1 1 0 0 0 .92-.61l7.86-17.4a1 1 0 0 0-.21-1.09ZM11.4 12.6l-5.32-1.77 10.64-4.24-5.32 6.01Z"/></svg></button></div></form></div>
       </section>`;
       const panel = root.querySelector(".panel"), launcher = root.querySelector(".launcher"), callout = root.querySelector(".callout");
+      const siteIcon = launcher.querySelector("img.site-icon");
+      if (siteIcon) siteIcon.addEventListener("error", () => { siteIcon.classList.remove("site-icon"); siteIcon.src = api + "/chatbot-v2-icon.png"; }, { once: true });
       const close = root.querySelector(".close"), historyTrigger = root.querySelector(".history-trigger"), historyList = root.querySelector(".history-list"), historyNew = root.querySelector(".history-new");
       const form = root.querySelector(".composer"), input = root.querySelector(".input"), send = root.querySelector(".send"), messages = root.querySelector(".messages");
       const attach = root.querySelector(".attach"), fileInput = root.querySelector(".file-input"), attachmentBar = root.querySelector(".attachment-bar"), attachmentName = root.querySelector(".attachment-name"), removeFile = root.querySelector(".remove-file"), mic = root.querySelector(".mic");
@@ -3067,6 +3149,24 @@ Date: ${lead.created_at}`
     return new Response(content, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": `default-src 'self'; script-src ${scriptPolicy}; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors ${studio ? "'self'" : "'none'"}; base-uri 'none'`, "permissions-policy": "microphone=(self)", "x-content-type-options": "nosniff", "x-frame-options": studio ? "SAMEORIGIN" : "DENY" } });
   }
   __name(serveWidgetTest2, "serveWidgetTest");
+  async function iconResponse(request, env) {
+    const key = new URL(request.url).searchParams.get("key") || "";
+    const bot = await botForKey(env, key);
+    if (!bot || !env?.FILES) return new Response("Not found", { status: 404 });
+    const object = await env.FILES.get(`favicons/${bot.id}`);
+    if (!object) return new Response("Not found", { status: 404 });
+    return new Response(object.body, {
+      headers: {
+        "content-type": object.httpMetadata?.contentType || "image/png",
+        "cache-control": "public, max-age=3600",
+        "x-content-type-options": "nosniff",
+        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        "cross-origin-resource-policy": "cross-origin",
+        "access-control-allow-origin": "*"
+      }
+    });
+  }
+  __name(iconResponse, "iconResponse");
   async function handleWidgetApi2(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") {
@@ -3077,6 +3177,7 @@ Date: ${lead.created_at}`
       return new Response(null, { status: auth.ok ? 204 : 403, headers: corsHeaders(auth.origin) });
     }
     if (url.pathname === "/api/widget/config" && request.method === "GET") return configResponse(request, env);
+    if (url.pathname === "/api/widget/icon" && request.method === "GET") return iconResponse(request, env);
     if (url.pathname === "/api/widget/history" && request.method === "GET") return historyResponse(request, env);
     if (url.pathname === "/api/widget/conversation" && request.method === "GET") return conversationResponse(request, env);
     if (url.pathname === "/api/widget/chat" && request.method === "POST") return chatResponse(request, env);
@@ -7087,7 +7188,7 @@ ${JSON.stringify(finalState)}`,
   __name(websiteQueueHandler2, "websiteQueueHandler");
   return { handleWebsiteStudioApi: handleWebsiteStudioApi2, serveWebsiteMedia: serveWebsiteMedia2, showWebsiteEditor: showWebsiteEditor2, showStudioWebsitePreview: showStudioWebsitePreview2, websiteQueueHandler: websiteQueueHandler2, websiteStudioJavascript: websiteStudioJavascript2 };
 })();
-var { queueHandler, renderScanControls, startWebsiteScan } = ScannerModule;
+var { queueHandler, renderScanControls, startWebsiteScan, captureFavicon } = ScannerModule;
 var { handleWidgetApi, serveWidgetScript, serveWidgetTest, tailoredPopularQuestions, widgetTestJavascript, botForKey } = ChatModule;
 var { handlePublicWebsite, readWebsiteContent, updateWebsiteContent, websiteFrameJavascript, submitContactRequest, referenceStyles, requestedStyles } = WebsiteModule;
 var { handleWebsiteStudioApi, serveWebsiteMedia, showWebsiteEditor, showStudioWebsitePreview, websiteQueueHandler, websiteStudioJavascript } = StudioModule;
@@ -7799,7 +7900,7 @@ function fiseEmailFooter(origin) {
   return '<div style="margin-top:34px;padding:34px 30px 24px;background:#000;color:#fff"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td width="33%" valign="top"><strong style="display:block;margin-bottom:16px;color:#fff">Product</strong>' + link("/#features", "Features") + link("/#clients", "Our Clients") + link("/#pricing", "Pricing") + '</td><td width="33%" valign="top"><strong style="display:block;margin-bottom:16px;color:#fff">Company</strong>' + link("/about", "About") + link("/blog", "Blog") + link("/contact", "Contact") + link("/help", "Help") + '</td><td width="34%" valign="top"><strong style="display:block;margin-bottom:16px;color:#fff">Legal</strong>' + link("/privacy-policy", "Privacy Policy") + link("/cookies", "Cookies") + link("/terms-and-conditions", "T&amp;C\'s") + '</td></tr></table><p style="margin:12px 0 30px;text-align:center"><a href="' + escapeHtml(base + "/dashboard") + '" style="display:inline-block;padding:12px 24px;border-radius:999px;color:#000;background:#fff;font-weight:bold;text-decoration:none">Chatbot</a></p><div style="padding-top:20px;border-top:1px solid #333;color:#fff;font-size:12px;line-height:1.6"><span>© 2026 Fise AI. All rights reserved.</span><span style="float:right">Built for businesses that care about every conversation.</span></div></div>';
 }
 __name(fiseEmailFooter, "fiseEmailFooter");
-var APP_ASSET_VERSION = "20260924-app6";
+var APP_ASSET_VERSION = "20260924-app7";
 function appHead(title) {
   return `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#FAFAFA"><title>${escapeHtml(title)} · Fise AI</title><link rel="icon" href="/favicon.png" type="image/png" sizes="256x256"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="preload" href="/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css?v=${APP_ASSET_VERSION}"><link rel="stylesheet" href="/dashboard-v2.css?v=${APP_ASSET_VERSION}">`;
 }
@@ -9877,7 +9978,8 @@ function uiSettings(value) {
       Math.min(100, Number(parsed.pattern_intensity ?? 55))
     ),
     header_gradient: parsed.header_gradient !== false,
-    allow_emoji: parsed.allow_emoji !== false
+    allow_emoji: parsed.allow_emoji !== false,
+    widget_icon: parsed.widget_icon === "favicon" ? "favicon" : "default"
   };
 }
 __name(uiSettings, "uiSettings");
@@ -9920,6 +10022,17 @@ async function updateChatbotVersion(request, env, chatbotId) {
 }
 __name(updateChatbotVersion, "updateChatbotVersion");
 var _h;
+function withFaviconSection(page, section) {
+  const summary = page.indexOf("<summary>2. Conversation</summary>");
+  if (summary < 0) return page;
+  const details = page.lastIndexOf("<details", summary);
+  const close = page.lastIndexOf("</details>", details);
+  const bodyEnd = close < 0 ? -1 : page.lastIndexOf("</div>", close);
+  const gridEnd = bodyEnd < 0 ? -1 : page.lastIndexOf("</div>", bodyEnd - 1);
+  if (gridEnd < 0) return page;
+  return page.slice(0, gridEnd) + section + page.slice(gridEnd);
+}
+__name(withFaviconSection, "withFaviconSection");
 function settingsPage(user, bot, origin, message = "", isError = false, suggestedQuestions = []) {
   const ui = uiSettings(bot.ui_settings_json);
   let questions = [];
@@ -9934,9 +10047,12 @@ function settingsPage(user, bot, origin, message = "", isError = false, suggeste
   const notice = message ? html`<div class="alert ${isError ? "error" : "ok"}">
         ${escapeHtml(message)}
       </div>` : "";
+  const iconId = encodeURIComponent(bot.id);
+  const faviconPreview = `/api/widget/icon?key=${encodeURIComponent(bot.public_key)}&v=${encodeURIComponent(bot.site_favicon_version || "")}`;
+  const faviconSection = bot.site_favicon ? html`<section class="setting-section full"><h2>Chatbot icon</h2><p>We picked up your website's favicon when it was scanned. Use it as the chatbot's icon, or keep the Fise icon. Change this any time.</p><div class="icon-choice"><label class="icon-option"><input type="radio" name="widget_icon" value="default" ${ui.widget_icon === "favicon" ? "" : "checked"}><span class="icon-preview"><img src="/chatbot-v2-icon.png" alt=""></span><span>Fise icon<small>The standard chatbot icon</small></span></label><label class="icon-option"><input type="radio" name="widget_icon" value="favicon" ${ui.widget_icon === "favicon" ? "checked" : ""}><span class="icon-preview"><img src="${escapeHtml(faviconPreview)}" alt="Your website favicon"></span><span>My website favicon<small>Picked up from your website</small></span></label></div><button class="btn ghost" type="submit" formaction="/api/chatbots/${iconId}/favicon/refresh" formmethod="post" formnovalidate>Re-detect favicon from my website</button></section>` : html`<section class="setting-section full"><h2>Chatbot icon</h2><p>No website favicon has been picked up yet. It is detected whenever your website is scanned, and you can look for it now.</p><button class="btn ghost" type="submit" formaction="/api/chatbots/${iconId}/favicon/refresh" formmethod="post" formnovalidate>Find my website favicon</button></section>`;
   return documentPage(
     `Customize ${bot.name}`,
-    html(_h || (_h = __template([' <main class="wrap">\n      <div class="dashboard-head">\n        <div>\n          <div class="eyebrow">Simple chatbot setup</div>\n          <h1>Customize ', '</h1>\n          <p class="muted">\n            Change the chatbot without touching its installation code.\n          </p>\n        </div>\n        <a class="btn ghost" href="/dashboard">Back to dashboard</a>\n      </div>\n      ', '\n      <div class="top-actions">\n        <form method="post" action="/api/chatbots/', '/version" class="version-settings-control">\n          <input type="hidden" name="return_to" value="settings" />\n          <details class="version-picker">\n            <summary aria-label="Choose chatbot version">\n              <span class="version-picker-title">Version ', '</span>\n              <span class="version-picker-chevron" aria-hidden="true"></span>\n            </summary>\n            <div class="version-picker-menu" role="menu">\n              <button type="submit" name="widget_version" value="1" class="version-picker-option" data-selected="', '" role="menuitem">\n                <span><strong>Version 1.1</strong><small>Older, but your brand colours</small></span>\n                <span class="version-picker-check" aria-hidden="true">✓</span>\n              </button>\n              <button type="submit" name="widget_version" value="2" class="version-picker-option" data-selected="', '" role="menuitem">\n                <span><strong>Version 2.1</strong><small>Modern and professional <em>(Recommended)</em></small></span>\n                <span class="version-picker-check" aria-hidden="true">✓</span>\n              </button>\n            </div>\n          </details>\n        </form>\n        <a\n          class="btn"\n          href="/widget/test?key=', '"\n          >Open live preview</a\n        >\n        <a\n          class="btn ghost"\n          href="/dashboard/chatbots/', '/leads"\n          >View leads</a\n        >\n      </div>\n      <form\n        method="post"\n        action="/api/chatbots/', '/settings"\n        enctype="multipart/form-data"\n      >\n        <input type="hidden" name="widget_version" value="', '" />\n        <div class="settings-stack">\n          <details class="settings-group" open>\n            <summary>1. Appearance</summary>\n            <div class="settings-group-body">\n              <div class="settings-grid">\n                <section class="setting-section">\n                  <h2>Identity</h2>\n                  <p>Choose the chatbot name shown to visitors.</p>\n                  <label for="name"\n                    >Chatbot name\n                    ', '</label\n                  >\n                  <input\n                    id="name"\n                    name="name"\n                    maxlength="80"\n                    required\n                    value="', '"\n                  />\n                  <p class="fine">', '</p>\n                </section>\n                <section class="setting-section" style="', '">\n                  <h2>Colour and header pattern</h2>\n                  <p>\n                    The pattern automatically uses a lighter or darker shade of\n                    the selected colour.\n                  </p>\n                  <label for="primary_colour"\n                    >Brand colour\n                    ', '</label\n                  >\n                  ', '\n                  <label for="header_pattern"\n                    >Header pattern\n                    ', '</label\n                  >\n                  <select id="header_pattern" name="header_pattern">\n                    <option value="none" ', '>\n                      None \u2014 plain colour\n                    </option>\n                    <option\n                      value="circles"\n                      ', '\n                    >\n                      Circles\n                    </option>\n                    <option\n                      value="pluses"\n                      ', '\n                    >\n                      Plus signs\n                    </option>\n                    <option\n                      value="crosses"\n                      ', '\n                    >\n                      X shapes\n                    </option>\n                    <option\n                      value="lines"\n                      ', '\n                    >\n                      Lines\n                    </option>\n                  </select>\n                  <label for="pattern_intensity"\n                    >Shape strength\n                    ', '</label\n                  >\n                  <input\n                    id="pattern_intensity"\n                    name="pattern_intensity"\n                    type="range"\n                    min="0"\n                    max="100"\n                    step="5"\n                    value="', '"\n                  />\n                  <label class="check"\n                    ><input\n                      type="checkbox"\n                      name="header_gradient"\n                      value="1"\n                      ', "\n                    />\n                    Use a soft header gradient\n                    ", '</label\n                  >\n                </section>\n                <section class="setting-section" style="', '">\n                  <h2>Version 2 appearance</h2>\n                  <p>Version 2 uses a clean white interface, soft grey secondary surfaces and black text.</p>\n                  <div class="locked"><strong>Included automatically</strong><br />Gradient chatbot icon, smooth message motion, centred chatbot name and direct Standard, Large and Full-screen controls.</div>\n                </section>\n              </div>\n            </div>\n          </details>\n\n          <details class="settings-group" open>\n            <summary>2. Conversation</summary>\n            <div class="settings-group-body">\n              <div class="settings-grid">\n                <section class="setting-section full" style="', '">\n                  <h2>Opening line</h2>\n                  <p>\n                    Use your own message or let Fise suggest one from the\n                    scanned website.\n                  </p>\n                  <label for="greeting"\n                    >Opening message\n                    ', '</label\n                  >\n                  <textarea\n                    id="greeting"\n                    name="greeting"\n                    maxlength="500"\n                    required\n                  >\n', '</textarea>\n                  <div class="suggest-row">\n                    <button\n                      class="btn ghost suggest-greeting"\n                      type="button"\n                      data-url="/api/chatbots/', '/suggest-greeting"\n                    >\n                      Suggest a message</button\n                    ><span class="suggest-status" aria-live="polite"></span>\n                  </div>\n                </section>\n                <section class="setting-section full" style="', '">\n                  <h2>Starting prompt</h2>\n                  <p>Version 2 does not show an opening greeting. It starts with <strong>\u201CAsk ', ` for help with\u2026\u201D</strong> and the chatbot's website-specific popular questions.</p>
+    withFaviconSection(html(_h || (_h = __template([' <main class="wrap">\n      <div class="dashboard-head">\n        <div>\n          <div class="eyebrow">Simple chatbot setup</div>\n          <h1>Customize ', '</h1>\n          <p class="muted">\n            Change the chatbot without touching its installation code.\n          </p>\n        </div>\n        <a class="btn ghost" href="/dashboard">Back to dashboard</a>\n      </div>\n      ', '\n      <div class="top-actions">\n        <form method="post" action="/api/chatbots/', '/version" class="version-settings-control">\n          <input type="hidden" name="return_to" value="settings" />\n          <details class="version-picker">\n            <summary aria-label="Choose chatbot version">\n              <span class="version-picker-title">Version ', '</span>\n              <span class="version-picker-chevron" aria-hidden="true"></span>\n            </summary>\n            <div class="version-picker-menu" role="menu">\n              <button type="submit" name="widget_version" value="1" class="version-picker-option" data-selected="', '" role="menuitem">\n                <span><strong>Version 1.1</strong><small>Older, but your brand colours</small></span>\n                <span class="version-picker-check" aria-hidden="true">✓</span>\n              </button>\n              <button type="submit" name="widget_version" value="2" class="version-picker-option" data-selected="', '" role="menuitem">\n                <span><strong>Version 2.1</strong><small>Modern and professional <em>(Recommended)</em></small></span>\n                <span class="version-picker-check" aria-hidden="true">✓</span>\n              </button>\n            </div>\n          </details>\n        </form>\n        <a\n          class="btn"\n          href="/widget/test?key=', '"\n          >Open live preview</a\n        >\n        <a\n          class="btn ghost"\n          href="/dashboard/chatbots/', '/leads"\n          >View leads</a\n        >\n      </div>\n      <form\n        method="post"\n        action="/api/chatbots/', '/settings"\n        enctype="multipart/form-data"\n      >\n        <input type="hidden" name="widget_version" value="', '" />\n        <div class="settings-stack">\n          <details class="settings-group" open>\n            <summary>1. Appearance</summary>\n            <div class="settings-group-body">\n              <div class="settings-grid">\n                <section class="setting-section">\n                  <h2>Identity</h2>\n                  <p>Choose the chatbot name shown to visitors.</p>\n                  <label for="name"\n                    >Chatbot name\n                    ', '</label\n                  >\n                  <input\n                    id="name"\n                    name="name"\n                    maxlength="80"\n                    required\n                    value="', '"\n                  />\n                  <p class="fine">', '</p>\n                </section>\n                <section class="setting-section" style="', '">\n                  <h2>Colour and header pattern</h2>\n                  <p>\n                    The pattern automatically uses a lighter or darker shade of\n                    the selected colour.\n                  </p>\n                  <label for="primary_colour"\n                    >Brand colour\n                    ', '</label\n                  >\n                  ', '\n                  <label for="header_pattern"\n                    >Header pattern\n                    ', '</label\n                  >\n                  <select id="header_pattern" name="header_pattern">\n                    <option value="none" ', '>\n                      None \u2014 plain colour\n                    </option>\n                    <option\n                      value="circles"\n                      ', '\n                    >\n                      Circles\n                    </option>\n                    <option\n                      value="pluses"\n                      ', '\n                    >\n                      Plus signs\n                    </option>\n                    <option\n                      value="crosses"\n                      ', '\n                    >\n                      X shapes\n                    </option>\n                    <option\n                      value="lines"\n                      ', '\n                    >\n                      Lines\n                    </option>\n                  </select>\n                  <label for="pattern_intensity"\n                    >Shape strength\n                    ', '</label\n                  >\n                  <input\n                    id="pattern_intensity"\n                    name="pattern_intensity"\n                    type="range"\n                    min="0"\n                    max="100"\n                    step="5"\n                    value="', '"\n                  />\n                  <label class="check"\n                    ><input\n                      type="checkbox"\n                      name="header_gradient"\n                      value="1"\n                      ', "\n                    />\n                    Use a soft header gradient\n                    ", '</label\n                  >\n                </section>\n                <section class="setting-section" style="', '">\n                  <h2>Version 2 appearance</h2>\n                  <p>Version 2 uses a clean white interface, soft grey secondary surfaces and black text.</p>\n                  <div class="locked"><strong>Included automatically</strong><br />Gradient chatbot icon, smooth message motion, centred chatbot name and direct Standard, Large and Full-screen controls.</div>\n                </section>\n              </div>\n            </div>\n          </details>\n\n          <details class="settings-group" open>\n            <summary>2. Conversation</summary>\n            <div class="settings-group-body">\n              <div class="settings-grid">\n                <section class="setting-section full" style="', '">\n                  <h2>Opening line</h2>\n                  <p>\n                    Use your own message or let Fise suggest one from the\n                    scanned website.\n                  </p>\n                  <label for="greeting"\n                    >Opening message\n                    ', '</label\n                  >\n                  <textarea\n                    id="greeting"\n                    name="greeting"\n                    maxlength="500"\n                    required\n                  >\n', '</textarea>\n                  <div class="suggest-row">\n                    <button\n                      class="btn ghost suggest-greeting"\n                      type="button"\n                      data-url="/api/chatbots/', '/suggest-greeting"\n                    >\n                      Suggest a message</button\n                    ><span class="suggest-status" aria-live="polite"></span>\n                  </div>\n                </section>\n                <section class="setting-section full" style="', '">\n                  <h2>Starting prompt</h2>\n                  <p>Version 2 does not show an opening greeting. It starts with <strong>\u201CAsk ', ` for help with\u2026\u201D</strong> and the chatbot's website-specific popular questions.</p>
                 </section>
                 <section class="setting-section">
                   <h2>Answer style</h2>
@@ -10006,10 +10122,20 @@ function settingsPage(user, bot, origin, message = "", isError = false, suggeste
                         ><br />Starter chatbots can answer questions and use
                         files, voice and emojis. Lead capture and automatic lead
                         delivery remain locked.
-                      </div>`)
+                      </div>`), faviconSection)
   );
 }
 __name(settingsPage, "settingsPage");
+async function refreshChatbotFavicon(request, env, chatbotId) {
+  if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+  const user = await currentUser(request, env);
+  if (!user) return redirect("/login");
+  const bot = await ownedChatbot(env, user.id, chatbotId);
+  if (!bot) return redirect("/dashboard?error=" + encodeURIComponent("Chatbot not found."));
+  const found = await captureFavicon(env, bot.id, bot.website_url);
+  return redirect(`/dashboard/chatbots/${encodeURIComponent(chatbotId)}/settings?favicon=${found ? "found" : "missing"}`);
+}
+__name(refreshChatbotFavicon, "refreshChatbotFavicon");
 async function showChatbotSettings(request, env, chatbotId) {
   const user = await currentUser(request, env);
   if (!user) return redirect("/login");
@@ -10022,13 +10148,21 @@ async function showChatbotSettings(request, env, chatbotId) {
   const saved = url.searchParams.get("saved") === "1";
   const versionSaved = url.searchParams.get("version_saved") === "1";
   const error = url.searchParams.get("error") || "";
+  try {
+    const head = env.FILES ? await env.FILES.head(`favicons/${bot.id}`) : null;
+    bot.site_favicon = Boolean(head);
+    bot.site_favicon_version = head?.uploaded ? String(new Date(head.uploaded).getTime()) : "";
+  } catch {
+    bot.site_favicon = false;
+  }
+  const faviconNote = url.searchParams.get("favicon") === "found" ? "We found your website favicon." : url.searchParams.get("favicon") === "missing" ? "We could not find a favicon on your website." : "";
   const suggestedQuestions = uiSettings(bot.ui_settings_json).widget_version === "2" ? await tailoredPopularQuestions(env, bot) : [];
   return htmlResponse(
     settingsPage(
       user,
       bot,
       url.origin,
-      saved ? "Your chatbot settings were saved." : versionSaved ? "Your chatbot version was changed." : error,
+      saved ? "Your chatbot settings were saved." : versionSaved ? "Your chatbot version was changed." : faviconNote || error,
       Boolean(error),
       suggestedQuestions
     )
@@ -10324,7 +10458,8 @@ async function updateChatbotSettings(request, env, chatbotId) {
       Math.min(100, Number.isFinite(Number(form.get("pattern_intensity"))) ? Number(form.get("pattern_intensity") || 55) : 55)
     ),
     header_gradient: form.get("header_gradient") === "1",
-    allow_emoji: form.get("allow_emoji") === "1"
+    allow_emoji: form.get("allow_emoji") === "1",
+    widget_icon: form.get("widget_icon") === "favicon" ? "favicon" : "default"
   };
   const growth = planHasLeadCapture(bot);
   const leadEnabled = growth && form.get("lead_capture_enabled") === "1" ? 1 : 0;
@@ -11191,6 +11326,15 @@ async function routeFiseRequest(request, env, url) {
           request,
           env,
           decodeURIComponent(settingsPageMatch[1])
+        );
+      const faviconRefreshMatch = url.pathname.match(
+        /^\/api\/chatbots\/([^/]+)\/favicon\/refresh$/
+      );
+      if (faviconRefreshMatch && request.method === "POST")
+        return refreshChatbotFavicon(
+          request,
+          env,
+          decodeURIComponent(faviconRefreshMatch[1])
         );
       const finishSetupMatch = url.pathname.match(
         /^\/api\/chatbots\/([^/]+)\/finish-setup$/
