@@ -209,3 +209,11 @@ body.app-auth .auth-card .lead{margin:0 0 22px}
 .auth-legal{margin:20px 0 0;font-size:12px;color:var(--g500);line-height:1.5}
 .auth-legal a{color:var(--g600);text-decoration:underline;text-underline-offset:3px}
 .auth-social+.auth-social{margin-top:10px}
+/* chatbot switcher (accounts with several chatbots) */
+.dash-switcher{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 18px}
+.dash-switcher-label{margin-right:4px;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--g500)}
+.dash-switcher a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--g200);border-radius:999px;background:#fff;color:var(--g600)!important;font-size:14px;font-weight:500;text-decoration:none;transition:background-color .2s,color .2s,border-color .2s}
+.dash-switcher a:hover{border-color:var(--g300);color:var(--ink)!important}
+.dash-switcher a.is-active{border-color:var(--ink);background:var(--ink);color:#fff!important}
+.dash-switcher .dash-switcher-new{border-style:dashed}
+.dash-switcher .dash-switcher-new.is-active{border-style:solid}
