@@ -217,3 +217,11 @@ body.app-auth .auth-card .lead{margin:0 0 22px}
 .dash-switcher a.is-active{border-color:var(--ink);background:var(--ink);color:#fff!important}
 .dash-switcher .dash-switcher-new{border-style:dashed}
 .dash-switcher .dash-switcher-new.is-active{border-style:solid}
+/* chatbot icon choice (settings) */
+.icon-choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.icon-option{display:flex;align-items:center;gap:14px;margin:0;padding:14px;border:1px solid var(--g200);border-radius:14px;background:#fff;color:var(--ink);font-weight:500;cursor:pointer}
+.icon-option:has(input:checked){border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.icon-option input[type=radio]{width:auto;min-height:0;margin:0;accent-color:var(--ink)}
+.icon-option small{display:block;font-weight:400;color:var(--g500)}
+.icon-preview{display:grid;place-items:center;flex:none;width:48px;height:48px;overflow:hidden;border-radius:12px;background:var(--g100)}
+.icon-preview img{width:32px;height:32px;object-fit:contain}

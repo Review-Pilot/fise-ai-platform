@@ -183,3 +183,42 @@ test('widget popular questions come from the scanned site, not the typed busines
   assert.doesNotMatch(saved.popular_questions.join(' '), /Cape Tou/);
   assert.match(saved.popular_questions[0], /Affordable Roofing/);
 });
+
+test('scanning picks up the website favicon, and the widget can use it as its icon', async () => {
+  const png = new Uint8Array(300);
+  png.set([137, 80, 78, 71, 13, 10, 26, 10]);
+  const home = '<!doctype html><html><head><title>Roofing</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="mask-icon" href="/mask.svg"><link rel="apple-touch-icon" sizes="180x180" href="/assets/touch.png"></head><body><a href="/about">About</a></body></html>';
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.pathname === '/assets/touch.png') return new Response(png, { headers: { 'content-type': 'image/png' } });
+    if (url.pathname === '/') return new Response(home, { headers: { 'content-type': 'text/html' } });
+    return new Response('not found', { status: 404 });
+  };
+  const stored = [];
+  let acked = false;
+  try {
+    const DB = { prepare(sql) { return { bind() { return this; }, async first() { return sql.includes('FROM crawl_jobs') ? { status: 'queued' } : null; }, async run() { return { meta: { changes: 1 } }; }, async all() { return { results: [] }; } }; } };
+    const env = { DB, FILES: { async put(key, value, options) { stored.push({ key, size: value.byteLength, type: options?.httpMetadata?.contentType }); } }, SCAN_QUEUE: { async send() {}, async sendBatch() {} } };
+    const batch = { messages: [{ body: { type: 'discover', jobId: 'job-1', chatbotId: 'bot-1', rootUrl: 'https://roofing.example.test/', vectorStoreId: 'vs-1' }, attempts: 1, ack() { acked = true; }, retry() {} }] };
+    await worker.queue(batch, env);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.ok(acked, 'the discovery message was handled');
+  assert.deepEqual(stored.map((item) => [item.key, item.type]), [['favicons/bot-1', 'image/png']], 'the high-resolution touch icon is preferred over favicon.ico');
+
+  const bot = { id: 'bot-1', user_id: 'u', name: 'Assistant', business_name: 'Biz', website_url: 'https://roofing.example.test', status: 'ready', public_key: 'pk', vector_store_id: 'vs', primary_colour: '#111111', greeting: 'Hi', allowed_domains_json: '[]', monthly_message_limit: 500, popular_questions_json: '["One"]', default_size: 'large', allow_files: 1, allow_voice: 1, lead_capture_enabled: 0, lead_cta_label: 'Talk to us', subscription_status: 'active', plan_code: 'grow' };
+  const makeEnv = (ui, files) => ({ FILES: files, DB: { prepare(sql) { return { bind() { return this; }, async first() { return sql.includes('FROM chatbots c') ? { ...bot, ui_settings_json: ui } : null; }, async run() { return {}; }, async all() { return { results: [] }; } }; } } });
+  const config = async (ui) => (await worker.fetch(new Request(origin + '/api/widget/config?key=pk', { headers: { origin } }), makeEnv(ui))).json();
+  assert.equal((await config('{"widget_version":"2"}')).launcher_icon_url, '', 'the Fise icon is the default');
+  assert.equal((await config('{"widget_icon":"favicon"}')).launcher_icon_url, origin + '/api/widget/icon?key=pk');
+
+  const files = { async get() { return { body: new Blob([png]).stream(), httpMetadata: { contentType: 'image/png' } }; } };
+  const icon = await worker.fetch(new Request(origin + '/api/widget/icon?key=pk'), makeEnv('{}', files));
+  assert.equal(icon.status, 200);
+  assert.equal(icon.headers.get('content-type'), 'image/png');
+  assert.match(icon.headers.get('content-security-policy'), /sandbox/);
+  const missing = await worker.fetch(new Request(origin + '/api/widget/icon?key=pk'), makeEnv('{}'));
+  assert.equal(missing.status, 404);
+});
