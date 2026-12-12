@@ -1138,7 +1138,7 @@ var ChatModule = (() => {
     const freePlan = !active || normalizedPlanCode(bot.plan_code) === "free";
     if (origin === ownOrigin) return { ok: true, origin };
     if (freePlan) return { ok: false, origin };
-    return { ok: allowedOrigins(bot, request).has(origin), origin };
+    return { ok: allowedOrigins(bot, request).has(origin) || originAllowedForBot(bot, origin), origin };
   }
   __name(authorizeBrowser, "authorizeBrowser");
   function growthAccess(bot) {
@@ -2039,7 +2039,7 @@ Date: ${lead.created_at}`
         .lead-card{width:min(100%,560px);padding:17px;border:2px solid ${colour}55;border-radius:17px;background:#fff;box-shadow:0 9px 26px rgba(10,10,10,.1)}.lead-card h3{margin:0 0 5px;color:#0a0a0a;font:900 16px inherit}.lead-card p{margin:0 0 13px;color:#202020;font:500 11px/1.45 inherit}.lead-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.lead-grid .wide{grid-column:1/-1}.lead-card label{display:block;margin-bottom:5px;color:#0a0a0a;font:850 10px inherit}.lead-card input,.lead-card textarea{width:100%;padding:10px;border:1px solid #d6d6d6;border-radius:10px;outline:none;font:500 12px inherit}.lead-card input:focus,.lead-card textarea:focus{border-color:${colour};box-shadow:0 0 0 3px ${colour}18}.lead-card textarea{min-height:72px;resize:vertical}.lead-submit{margin-top:10px;padding:11px 14px;border:0;border-radius:10px;color:#fff;background:${colour};cursor:pointer;font:850 11px inherit}
         .composer-wrap{padding:11px 12px 8px;border-top:1px solid #e9e9e9;background:#fff}.composer{position:relative;display:flex;flex-direction:column;gap:0;border:1.5px solid #d6d6d6;border-radius:17px;background:#fff;box-shadow:0 8px 24px rgba(10,10,10,.08);transition:border-color .18s,box-shadow .18s}.composer:focus-within{border-color:${colour};box-shadow:0 0 0 3px ${colour}18,0 9px 25px rgba(10,10,10,.1)}.attachment-bar{display:none;align-items:center;justify-content:space-between;gap:8px;margin:9px 11px 0;padding:7px 9px;border:1px solid #e3e3e3;border-radius:9px;background:#f8f8f8;font:700 10px inherit}.attachment-bar.show{display:flex}.attachment-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.remove-file{border:0;color:#a52b2b;background:transparent;cursor:pointer;font:800 11px inherit}.input{width:100%;min-width:0;max-height:110px;min-height:58px;padding:13px 14px 4px;border:0;outline:none;resize:none;background:transparent;font:500 13px/1.42 inherit}.composer-actions{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 8px}.tool-group{display:flex;gap:3px}.tool{width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:10px;color:#202020;background:transparent;cursor:pointer}.tool svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.tool:hover{color:${colour};background:${colour}0d}.tool.active{color:#fff;background:#c0392b}.send{width:44px;height:38px;display:grid;place-items:center;border:0;border-radius:11px;color:#fff;background:${colour};box-shadow:0 7px 15px ${colour}35;cursor:pointer}.send svg{width:19px;height:19px;fill:currentColor}.send:disabled{opacity:.55;cursor:wait}
         .emoji-picker{position:absolute;left:10px;bottom:50px;z-index:12;width:306px;max-width:calc(100% - 20px);max-height:220px;display:none;grid-template-columns:repeat(8,1fr);gap:4px;padding:10px;overflow-y:auto;border:1px solid #e0e0e0;border-radius:14px;background:#fff;box-shadow:0 15px 38px rgba(10,10,10,.2)}.emoji-picker.open{display:grid}.emoji-picker button{width:31px;height:31px;border:0;border-radius:8px;background:transparent;cursor:pointer;font-size:19px}.emoji-picker button:hover{background:#f2f2f2;transform:scale(1.12)}
-        .powered{padding:7px 8px 9px;background:#fff;text-align:center}.powered a{display:inline-block;padding:5px 12px;border:1px solid #dfdfdf;border-radius:999px;color:#141414;background:#fff;box-shadow:0 3px 9px rgba(10,10,10,.08);text-decoration:none;font:900 10px inherit}.powered a:hover{color:#0a0a0a;box-shadow:0 6px 14px rgba(10,10,10,.13)}.hidden{display:none!important}
+        .powered{padding:7px 0 1px;background:transparent;text-align:center;color:#0a0a0a;font-size:11px;font-weight:800;line-height:1.2}.powered strong{font-weight:800}.powered a{display:inline-block;padding:5px 12px;border:1px solid #dfdfdf;border-radius:999px;color:#141414;background:#fff;box-shadow:0 3px 9px rgba(10,10,10,.08);text-decoration:none;font:900 10px inherit}.powered a:hover{color:#0a0a0a;box-shadow:0 6px 14px rgba(10,10,10,.13)}.hidden{display:none!important}
         @media(max-width:620px){.panel.standard,.panel.large,.panel.fullscreen{inset:8px;width:auto;height:auto;max-height:none;transform:none;border-radius:18px}.question-grid,.large .question-grid,.fullscreen .question-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.head{min-height:128px;padding:0 52px}.generic-chat-icon{width:36px;height:36px}.head-tools{right:7px;gap:1px}.head-control{width:33px}.history-trigger{min-width:138px}.callout{right:14px;bottom:96px}.launcher{right:14px;bottom:14px;width:64px;height:64px}.lead-grid{grid-template-columns:1fr}.lead-grid .wide{grid-column:auto}.messages{padding:13px}.bubble{max-width:94%}}
         @media(max-width:430px){.panel.standard,.panel.large,.panel.fullscreen{inset:4px;border-radius:15px}.questions{padding:8px 10px 10px}.question-grid,.large .question-grid,.fullscreen .question-grid{grid-template-columns:minmax(0,1fr)}.question:nth-child(n+5){display:none}.identity{top:88px;width:max-content;max-width:calc(100% - 22px);justify-content:center;gap:8px}.generic-chat-icon{width:40px;height:40px}.head strong,.head small{font-size:15px}.history-trigger{top:9px;left:50%;min-width:136px;width:auto;height:40px;padding:0 13px;transform:translateX(-50%)}.history-trigger:hover{transform:translateX(-50%) translateY(-1px)}.messages{padding:11px}.composer-wrap{padding:8px 8px 5px}.quick-menu{right:-39px}}
         .panel{grid-template-rows:auto minmax(0,1fr) auto}
@@ -2061,7 +2061,7 @@ Date: ${lead.created_at}`
         <div class="questions"><div class="questions-label">Popular questions</div><div class="question-grid"></div></div>
         <div class="messages" aria-live="polite"></div>
         <div class="history-view"><div class="history-title">All your conversations</div><div class="history-list"></div><button class="history-new" type="button">＋ Start new conversation</button></div>
-        <div class="composer-wrap"><form class="composer"><input class="file-input hidden" type="file" accept=".pdf,.txt,.md,.doc,.docx,.rtf,.csv,.tsv,.xls,.xlsx,.ppt,.pptx"><div class="attachment-bar"><span class="attachment-name"></span><button class="remove-file" type="button">Remove</button></div><textarea class="input" maxlength="2000" rows="2" placeholder="Ask ${safe(config.name)}…" aria-label="Your message"></textarea><div class="emoji-picker">${emojiButtons}</div><div class="composer-actions"><div class="tool-group"><button class="tool attach" type="button" title="Attach a file" aria-label="Attach a file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6 12 21a6 6 0 0 1-8.5-8.5l9.1-9.1a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><button class="tool mic" type="button" title="Record a voice message" aria-label="Record a voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button><button class="tool emoji-toggle" type="button" title="Add an emoji" aria-label="Add an emoji"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 10h.01M15.5 10h.01M8 14.5c1 1.2 2.3 1.8 4 1.8s3-.6 4-1.8"/></svg></button></div><button class="send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.76 2.24a1 1 0 0 0-1.08-.22L2.62 9.22a1 1 0 0 0 .06 1.88l7.17 2.39 2.39 7.17a1 1 0 0 0 .91.68h.04a1 1 0 0 0 .92-.61l7.86-17.4a1 1 0 0 0-.21-1.09ZM11.4 12.6l-5.32-1.77 10.64-4.24-5.32 6.01Z"/></svg></button></div></form></div>
+        <div class="composer-wrap"><form class="composer"><input class="file-input hidden" type="file" accept=".pdf,.txt,.md,.doc,.docx,.rtf,.csv,.tsv,.xls,.xlsx,.ppt,.pptx"><div class="attachment-bar"><span class="attachment-name"></span><button class="remove-file" type="button">Remove</button></div><textarea class="input" maxlength="2000" rows="2" placeholder="Ask ${safe(config.name)}…" aria-label="Your message"></textarea><div class="emoji-picker">${emojiButtons}</div><div class="composer-actions"><div class="tool-group"><button class="tool attach" type="button" title="Attach a file" aria-label="Attach a file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6 12 21a6 6 0 0 1-8.5-8.5l9.1-9.1a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><button class="tool mic" type="button" title="Record a voice message" aria-label="Record a voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button><button class="tool emoji-toggle" type="button" title="Add an emoji" aria-label="Add an emoji"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 10h.01M15.5 10h.01M8 14.5c1 1.2 2.3 1.8 4 1.8s3-.6 4-1.8"/></svg></button></div><button class="send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.76 2.24a1 1 0 0 0-1.08-.22L2.62 9.22a1 1 0 0 0 .06 1.88l7.17 2.39 2.39 7.17a1 1 0 0 0 .91.68h.04a1 1 0 0 0 .92-.61l7.86-17.4a1 1 0 0 0-.21-1.09ZM11.4 12.6l-5.32-1.77 10.64-4.24-5.32 6.01Z"/></svg></button></div></form><div class="powered"><strong>Powered by FiseAI</strong></div></div>
       </section>`;
 
     const panel = root.querySelector(".panel");
@@ -2405,7 +2405,7 @@ Date: ${lead.created_at}`
         .row{width:min(100%,760px);display:flex;margin:0 auto 16px;animation:messageSlide .26s cubic-bezier(.22,.8,.32,1) both}.row.user{justify-content:flex-end}@keyframes messageSlide{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}.bubble{min-width:0;max-width:88%;padding:13px 15px;border:1px solid #e5e5e5;border-radius:18px;color:#0a0a0a;background:#f6f6f6;overflow-wrap:anywhere;word-break:break-word;font:500 13px/1.58 inherit}.bubble p{margin:0 0 10px}.bubble p:last-child,.bubble ul:last-child{margin-bottom:0}.bubble ul{margin:0 0 10px;padding-left:19px}.bubble li+li{margin-top:6px}.bubble strong{font-weight:850;color:#0a0a0a}.user .bubble{border-color:#e5e5e5;border-radius:18px;color:#0a0a0a;background:#f6f6f6}.user .bubble strong,.user .bubble a{color:#0a0a0a}.bubble a{color:#0a0a0a;font-weight:800;text-decoration:underline;text-underline-offset:3px}.date-divider{width:min(100%,760px);margin:0 auto 18px;color:#737984;text-align:center;font:750 11px/1.2 inherit}.typing-bubble{min-width:92px;display:flex;align-items:center;justify-content:center;gap:10px}.typing-dots{height:21px;display:flex;align-items:center;justify-content:center;gap:5px}.typing-dots i{width:6px;height:6px;border-radius:50%;background:#0a0a0a;animation:fiseBounce .9s infinite ease-in-out}.typing-dots i:nth-child(2){animation-delay:.14s}.typing-dots i:nth-child(3){animation-delay:.28s}.response-timer{min-width:18px;color:#68707b;font:750 11px/1 inherit;text-align:right;white-space:nowrap}@keyframes fiseBounce{0%,60%,100%{transform:translateY(2px);opacity:.3}30%{transform:translateY(-4px);opacity:1}}.sources{margin-top:12px;padding-top:9px;border-top:1px solid #dcdcdc;color:#606671;font:750 10px/1.4 inherit}.sources a{display:block;margin-top:6px;color:#0a0a0a}
         .history-view{display:none;min-height:0;overflow:auto;padding:18px 22px;background:#fff}.panel.history .messages,.panel.history .composer-wrap,.panel.intro-active .composer-wrap{display:none}.panel.history .history-view{display:block}.history-title{margin-bottom:8px;color:#0a0a0a;font:850 16px/1.2 inherit}.history-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 5px;border:0;border-bottom:1px solid #e6e6e6;color:#0a0a0a;background:#fff;cursor:pointer;text-align:left}.history-item:hover{background:#f7f7f7}.history-copy{min-width:0}.history-first{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 12px/1.4 inherit}.history-date{display:block;margin-top:3px;color:#747a84;font:500 10px/1.3 inherit}.history-arrow{font-size:20px}.history-empty{padding:34px 10px;color:#747a84;text-align:center;font:600 12px/1.5 inherit}.history-new{margin:18px auto 0;padding:11px 15px;border:1.5px solid #bfc3ca;border-radius:11px;color:#0a0a0a;background:#fff;cursor:pointer;font:800 11px inherit}.history-new:hover{transform:translateY(-1px);box-shadow:0 6px 12px rgba(10,10,10,.09)}
         .composer-wrap{padding:10px 12px 8px;border-top:0;background:#fff}.composer{position:relative;display:flex;flex-direction:column;border:1.5px solid #cecece;border-radius:16px;background:#fff;box-shadow:0 7px 20px rgba(10,10,10,.07);transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}.composer:focus-within{border-color:#8d939c;box-shadow:0 0 0 4px rgba(10,10,10,.075),0 9px 23px rgba(10,10,10,.08)}.input{width:100%;min-width:0;min-height:58px;max-height:120px;padding:13px 14px 4px;border:0;outline:none;resize:none;color:#0a0a0a;background:transparent;font:500 13px/1.45 inherit}.input::placeholder{color:#7a808a}.composer-actions{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 8px}.tool-group{display:flex;align-items:center;gap:3px}.tool{width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:9px;color:#505660;background:transparent;cursor:pointer}.tool:hover{color:#0a0a0a;background:#eaeaea}.tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.tool.active{color:#fff;background:#0a0a0a}.send{width:40px;height:36px;display:grid;place-items:center;border:0;border-radius:10px;color:#fff;background:#0a0a0a;box-shadow:0 5px 12px rgba(10,10,10,.18);cursor:pointer}.send svg{width:18px;height:18px;fill:currentColor}.send:disabled{opacity:.5;cursor:wait}.attachment-bar{display:none;align-items:center;justify-content:space-between;gap:8px;margin:9px 11px 0;padding:7px 9px;border:1px solid #dadada;border-radius:9px;background:#fff;font:700 10px inherit}.attachment-bar.show{display:flex}.attachment-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.remove-file{border:0;color:#555b65;background:transparent;cursor:pointer;font:800 11px inherit}
-        .powered{padding:7px 8px 9px;background:#fff;text-align:center}.powered a{display:inline-block;padding:6px 13px;border:2px solid #3a3a3a;border-radius:999px;color:#0a0a0a;background:#fff;text-decoration:none;font:850 10px/1 inherit;transition:transform .18s ease,box-shadow .18s ease}.powered a:hover{transform:translateY(-2px);box-shadow:0 7px 14px rgba(10,10,10,.12)}.lead-card{width:min(100%,560px);padding:17px;border:1.5px solid #c7cbd1;border-radius:16px;background:#fff;box-shadow:0 9px 24px rgba(10,10,10,.09)}.lead-card h3{margin:0 0 5px;font:850 16px inherit}.lead-card p{margin:0 0 12px;color:#676d77;font:500 11px/1.45 inherit}.lead-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.lead-grid .wide{grid-column:1/-1}.lead-card label{display:block;margin-bottom:5px;font:750 10px inherit}.lead-card input,.lead-card textarea{width:100%;padding:10px;border:1px solid #d1d1d1;border-radius:9px;outline:none}.lead-card input:focus,.lead-card textarea:focus{border-color:#8d939c;box-shadow:0 0 0 3px rgba(10,10,10,.07)}.lead-card textarea{min-height:70px;resize:vertical}.lead-submit{margin-top:10px;padding:11px 14px;border:0;border-radius:9px;color:#fff;background:#0a0a0a;cursor:pointer;font:800 11px inherit}.hidden{display:none!important}
+        .powered{padding:7px 0 1px;background:transparent;text-align:center;color:#0a0a0a;font-size:11px;font-weight:800;line-height:1.2}.powered strong{font-weight:800}.powered a{display:inline-block;padding:6px 13px;border:2px solid #3a3a3a;border-radius:999px;color:#0a0a0a;background:#fff;text-decoration:none;font:850 10px/1 inherit;transition:transform .18s ease,box-shadow .18s ease}.powered a:hover{transform:translateY(-2px);box-shadow:0 7px 14px rgba(10,10,10,.12)}.lead-card{width:min(100%,560px);padding:17px;border:1.5px solid #c7cbd1;border-radius:16px;background:#fff;box-shadow:0 9px 24px rgba(10,10,10,.09)}.lead-card h3{margin:0 0 5px;font:850 16px inherit}.lead-card p{margin:0 0 12px;color:#676d77;font:500 11px/1.45 inherit}.lead-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.lead-grid .wide{grid-column:1/-1}.lead-card label{display:block;margin-bottom:5px;font:750 10px inherit}.lead-card input,.lead-card textarea{width:100%;padding:10px;border:1px solid #d1d1d1;border-radius:9px;outline:none}.lead-card input:focus,.lead-card textarea:focus{border-color:#8d939c;box-shadow:0 0 0 3px rgba(10,10,10,.07)}.lead-card textarea{min-height:70px;resize:vertical}.lead-submit{margin-top:10px;padding:11px 14px;border:0;border-radius:9px;color:#fff;background:#0a0a0a;cursor:pointer;font:800 11px inherit}.hidden{display:none!important}
         @media(max-width:700px){.panel.standard,.panel.large,.panel.fullscreen{inset:8px;width:auto;height:auto;max-height:none;transform:none;border-radius:17px}.head{grid-template-columns:auto 1fr auto;gap:5px;padding:8px}.history-trigger{min-width:0;padding:0 7px}.history-trigger span{display:none}.identity strong{max-width:150px;font-size:14px}.view-tools{gap:0}.view-control{width:34px}.messages{padding:14px}.daily-intro{padding:18px 6px}.daily-intro-video-shell{width:min(100%,470px)}.daily-intro-text,.welcome h2{font-size:24px}.question-grid,.standard .question-grid{grid-template-columns:1fr}.welcome{padding:14px 0}.bubble{max-width:94%}.tool span{display:none}.tool{width:36px;padding:0;justify-content:center}.lead-grid{grid-template-columns:1fr}.lead-grid .wide{grid-column:auto}.callout{right:14px;bottom:96px}.launcher{right:14px;bottom:14px;width:64px;height:64px}}@media(prefers-reduced-motion:reduce){.launcher:hover,.row,.daily-intro-text.typing:after,.intro-continue.ready,.welcome.animating .reveal-item{animation:none}.panel,.question,.powered a{transition:none}.welcome.animating .reveal-item{opacity:1}.daily-intro-video-shell,.daily-intro-video{transition:none}}
         ${String(config.widget_css || "").replace(/<\/?style\b[^>]*>/gi, "").replace(/@import\b[^;]*;?/gi, "")}
       </style>
@@ -2424,7 +2424,7 @@ Date: ${lead.created_at}`
         </header>
         <div class="messages" aria-live="polite"></div>
         <div class="history-view"><div class="history-title">Your conversations</div><div class="history-list"></div><button class="history-new" type="button">Start a new chat</button></div>
-        <div class="composer-wrap"><form class="composer"><input class="file-input hidden" type="file" accept=".pdf,.txt,.md,.doc,.docx,.rtf,.csv,.tsv,.xls,.xlsx,.ppt,.pptx"><div class="attachment-bar"><span class="attachment-name"></span><button class="remove-file" type="button">Remove</button></div><textarea class="input" maxlength="2000" rows="2" placeholder="Message ${name}\u2026" aria-label="Your message"></textarea><div class="composer-actions"><div class="tool-group"><button class="tool attach" type="button" title="Attach a file" aria-label="Attach a file"><svg viewBox="0 0 24 24"><path d="M21.4 11.6 12 21a6 6 0 0 1-8.5-8.5l9.1-9.1a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><button class="tool mic" type="button" title="Record a voice message" aria-label="Record a voice message"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button></div><button class="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M21.76 2.24a1 1 0 0 0-1.08-.22L2.62 9.22a1 1 0 0 0 .06 1.88l7.17 2.39 2.39 7.17a1 1 0 0 0 .91.68h.04a1 1 0 0 0 .92-.61l7.86-17.4a1 1 0 0 0-.21-1.09ZM11.4 12.6l-5.32-1.77 10.64-4.24-5.32 6.01Z"/></svg></button></div></form></div>
+        <div class="composer-wrap"><form class="composer"><input class="file-input hidden" type="file" accept=".pdf,.txt,.md,.doc,.docx,.rtf,.csv,.tsv,.xls,.xlsx,.ppt,.pptx"><div class="attachment-bar"><span class="attachment-name"></span><button class="remove-file" type="button">Remove</button></div><textarea class="input" maxlength="2000" rows="2" placeholder="Message ${name}\u2026" aria-label="Your message"></textarea><div class="composer-actions"><div class="tool-group"><button class="tool attach" type="button" title="Attach a file" aria-label="Attach a file"><svg viewBox="0 0 24 24"><path d="M21.4 11.6 12 21a6 6 0 0 1-8.5-8.5l9.1-9.1a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><button class="tool mic" type="button" title="Record a voice message" aria-label="Record a voice message"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button></div><button class="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M21.76 2.24a1 1 0 0 0-1.08-.22L2.62 9.22a1 1 0 0 0 .06 1.88l7.17 2.39 2.39 7.17a1 1 0 0 0 .91.68h.04a1 1 0 0 0 .92-.61l7.86-17.4a1 1 0 0 0-.21-1.09ZM11.4 12.6l-5.32-1.77 10.64-4.24-5.32 6.01Z"/></svg></button></div></form><div class="powered"><strong>Powered by FiseAI</strong></div></div>
       </section>`;
       const panel = root.querySelector(".panel"), launcher = root.querySelector(".launcher"), callout = root.querySelector(".callout");
       const close = root.querySelector(".close"), historyTrigger = root.querySelector(".history-trigger"), historyList = root.querySelector(".history-list"), historyNew = root.querySelector(".history-new");
@@ -7716,6 +7716,17 @@ var sharedStyles = html`
   .dash-management-grid{grid-template-columns:1fr}
   .install-block>small{color:#050505!important;font-weight:850}
   .install-block .embed-code{padding:14px 16px;color:#fff!important;background:#0b0b0c!important;font-size:10px;line-height:1.55}
+  .dash-sites-card{display:grid;gap:12px;padding:17px 18px;border:1px solid #dedfdd;border-radius:12px;background:#fff}
+  .dash-sites-card h2{margin:0 0 4px;color:#090909;font-size:17px;letter-spacing:-.02em}
+  .dash-sites-card p{max-width:640px;margin:0;color:#7b6d5e;font-size:12px;line-height:1.5}
+  .dash-sites-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+  .dash-sites-list:empty{display:none}
+  .dash-sites-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid #e4e5e2;border-radius:8px;background:#fafafa;font-size:12px;word-break:break-all}
+  .dash-sites-list form{margin:0;flex:0 0 auto}
+  .dash-sites-form{display:flex;flex-wrap:wrap;gap:8px}
+  .dash-sites-form input[type=text]{flex:1 1 240px;min-height:40px;padding:0 12px;border:1px solid #cfd3d7;border-radius:8px;font:inherit;font-size:13px}
+  .dash-sites-card button{min-height:40px;padding:0 15px;border:1px solid #111;border-radius:8px;color:#fff;background:#111;cursor:pointer;font-size:11px;font-weight:800}
+  .dash-sites-list button{min-height:30px;padding:0 10px;border-color:#cfd3d7;color:#111;background:#fff;font-size:10px}
   .dash-delete-card{padding:17px 18px}
   .dash-delete-card .dash-delete-trigger{min-height:42px;padding:0 19px;border:1px solid #c71920;border-radius:7px;color:#fff;background:#dc2626;box-shadow:0 7px 16px rgba(185,28,28,.16);cursor:pointer;font-size:10px;font-weight:850;transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
   .dash-delete-card .dash-delete-trigger:hover{transform:translateY(-2px) scale(1.025);background:#c71920;box-shadow:0 12px 24px rgba(185,28,28,.25)}
@@ -8444,6 +8455,17 @@ function dashboardPage(user, chatbots, platformOrigin, message = "", isError = f
                 </div>
               </details>
 
+              ${isFree ? "" : html`<section class="dash-sites-card" id="allowed-sites-${escapeHtml(encodeURIComponent(bot.id))}">
+                <div class="dash-sites-copy"><h2>Approved websites</h2><p>${escapeHtml(allowedSiteHost(bot.website_url) || "Your website")} is approved automatically, including www, every page and its subdomains. Add any other website, such as a staging or customer site, that should be allowed to show this chatbot.</p></div>
+                <ul class="dash-sites-list">
+                  ${extraAllowedSites(bot).map((site) => html`<li><span>${escapeHtml(site)}</span><form method="post" action="/api/chatbots/${encodeURIComponent(bot.id)}/allowed-sites${embedded ? "?embed=1" : ""}"><input type="hidden" name="action" value="remove"><input type="hidden" name="site" value="${escapeHtml(site)}"><button type="submit">Remove</button></form></li>`).join("")}
+                </ul>
+                <form class="dash-sites-form" method="post" action="/api/chatbots/${encodeURIComponent(bot.id)}/allowed-sites${embedded ? "?embed=1" : ""}">
+                  <input type="hidden" name="action" value="add">
+                  <input type="text" name="site" placeholder="https://stage.example.co.za" maxlength="300" required aria-label="Website address to approve">
+                  <button type="submit">Approve website</button>
+                </form>
+              </section>`}
               <section class="dash-delete-card">
                 <div><h2>Delete chatbot</h2><p>Secure email confirmation is required before this chatbot can be deleted.</p></div>
                 <button class="dash-delete-trigger" type="button" data-delete-open="delete-dialog-${escapeHtml(bot.id)}">Delete chatbot</button>
@@ -9475,7 +9497,7 @@ async function showDashboard(request, env) {
   try {
     result = await env.DB.prepare(
       `
-      SELECT c.id,c.name,c.business_name,c.website_url,c.status,c.public_key,c.vector_store_id,c.model,c.primary_colour,c.greeting,c.instructions,
+      SELECT c.id,c.name,c.business_name,c.website_url,c.status,c.public_key,c.vector_store_id,c.model,c.primary_colour,c.greeting,c.instructions,c.allowed_domains_json,
         COALESCE(cs.answer_length,'short') AS answer_length,COALESCE(cs.formality,'professional') AS formality,
         COALESCE(cs.popular_questions_json,'[]') AS popular_questions_json,COALESCE(cs.default_size,'large') AS default_size,
         COALESCE(cs.allow_files,1) AS allow_files,COALESCE(cs.allow_voice,1) AS allow_voice,COALESCE(cs.ui_settings_json,'{}') AS ui_settings_json,
@@ -9493,7 +9515,7 @@ async function showDashboard(request, env) {
   } catch (error) {
     console.error("Dashboard detail query failed; using safe fallback", error);
     try {
-      result = await env.DB.prepare(`SELECT c.id,c.name,c.business_name,c.website_url,c.status,c.public_key,c.vector_store_id,c.model,c.primary_colour,c.greeting,c.instructions,COALESCE(cs.answer_length,'short') AS answer_length,COALESCE(cs.formality,'professional') AS formality,COALESCE(cs.popular_questions_json,'[]') AS popular_questions_json,COALESCE(cs.default_size,'large') AS default_size,COALESCE(cs.allow_files,1) AS allow_files,COALESCE(cs.allow_voice,1) AS allow_voice,COALESCE(cs.ui_settings_json,'{}') AS ui_settings_json,CASE WHEN tpo.user_id IS NOT NULL THEN tpo.plan_code WHEN s.status IN ('active','trialing') THEN COALESCE(s.plan_code,'starter') ELSE 'starter' END AS plan_code,0 AS conversations_used,0 AS lead_count,NULL AS scan_status,NULL AS pages_found,NULL AS pages_processed,NULL AS scan_error FROM chatbots c LEFT JOIN chatbot_settings cs ON cs.chatbot_id=c.id LEFT JOIN subscriptions s ON s.id=(SELECT s2.id FROM subscriptions s2 WHERE s2.user_id=c.user_id ORDER BY s2.updated_at DESC,s2.id DESC LIMIT 1) LEFT JOIN testing_plan_overrides tpo ON tpo.user_id=c.user_id WHERE c.user_id=? ORDER BY c.created_at DESC`).bind(user.id).all();
+      result = await env.DB.prepare(`SELECT c.id,c.name,c.business_name,c.website_url,c.status,c.public_key,c.vector_store_id,c.model,c.primary_colour,c.greeting,c.instructions,c.allowed_domains_json,COALESCE(cs.answer_length,'short') AS answer_length,COALESCE(cs.formality,'professional') AS formality,COALESCE(cs.popular_questions_json,'[]') AS popular_questions_json,COALESCE(cs.default_size,'large') AS default_size,COALESCE(cs.allow_files,1) AS allow_files,COALESCE(cs.allow_voice,1) AS allow_voice,COALESCE(cs.ui_settings_json,'{}') AS ui_settings_json,CASE WHEN tpo.user_id IS NOT NULL THEN tpo.plan_code WHEN s.status IN ('active','trialing') THEN COALESCE(s.plan_code,'starter') ELSE 'starter' END AS plan_code,0 AS conversations_used,0 AS lead_count,NULL AS scan_status,NULL AS pages_found,NULL AS pages_processed,NULL AS scan_error FROM chatbots c LEFT JOIN chatbot_settings cs ON cs.chatbot_id=c.id LEFT JOIN subscriptions s ON s.id=(SELECT s2.id FROM subscriptions s2 WHERE s2.user_id=c.user_id ORDER BY s2.updated_at DESC,s2.id DESC LIMIT 1) LEFT JOIN testing_plan_overrides tpo ON tpo.user_id=c.user_id WHERE c.user_id=? ORDER BY c.created_at DESC`).bind(user.id).all();
     } catch (fallbackError) {
       console.error("Dashboard fallback query also failed; showing an empty dashboard", fallbackError);
       result = { results: [] };
@@ -10201,6 +10223,74 @@ function googleSheetsWebhook(value) {
   return null;
 }
 __name(googleSheetsWebhook, "googleSheetsWebhook");
+function allowedSiteHost(value) {
+  try {
+    const raw = String(value || "").trim();
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : "https://" + raw);
+    if (!["http:", "https:"].includes(url.protocol)) return "";
+    return url.hostname.toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+__name(allowedSiteHost, "allowedSiteHost");
+function isBroadSiteHost(host) {
+  return !host || !host.includes(".") || /^(?:co|com|org|net|gov|edu|ac)\.[a-z]{2}$/.test(host);
+}
+__name(isBroadSiteHost, "isBroadSiteHost");
+function parseAllowedDomains(value) {
+  try {
+    const parsed = JSON.parse(value || "[]");
+    return Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+__name(parseAllowedDomains, "parseAllowedDomains");
+function originAllowedForBot(bot, origin) {
+  const host = allowedSiteHost(origin);
+  if (!host) return false;
+  const allowedHosts = [bot.website_url, ...parseAllowedDomains(bot.allowed_domains_json)].map(allowedSiteHost).filter((item) => item && !isBroadSiteHost(item));
+  return allowedHosts.some((allowed) => host === allowed || host.endsWith("." + allowed));
+}
+__name(originAllowedForBot, "originAllowedForBot");
+function extraAllowedSites(bot) {
+  const mainHost = allowedSiteHost(bot.website_url);
+  return parseAllowedDomains(bot.allowed_domains_json).filter((origin) => allowedSiteHost(origin) && allowedSiteHost(origin) !== mainHost);
+}
+__name(extraAllowedSites, "extraAllowedSites");
+async function updateAllowedSites(request, env, chatbotId) {
+  if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+  const user = await currentUser(request, env);
+  if (!user) return redirect("/login");
+  const row = await env.DB.prepare("SELECT id,website_url,allowed_domains_json FROM chatbots WHERE id=? AND user_id=? LIMIT 1").bind(chatbotId, user.id).first();
+  if (!row) return redirect(dashboardReturnUrl(request, { error: "Chatbot not found." }));
+  const anchor = "#allowed-sites-" + encodeURIComponent(chatbotId);
+  const form = await request.formData();
+  const action = String(form.get("action") || "add");
+  const site = String(form.get("site") || "").trim().slice(0, 300);
+  let allowed = parseAllowedDomains(row.allowed_domains_json);
+  if (action === "remove") {
+    allowed = allowed.filter((origin) => origin !== site);
+  } else {
+    let parsed = null;
+    try {
+      parsed = new URL(/^https?:\/\//i.test(site) ? site : "https://" + site);
+    } catch {
+    }
+    const host = parsed && ["http:", "https:"].includes(parsed.protocol) ? allowedSiteHost(parsed.href) : "";
+    if (!site || !host)
+      return redirect(dashboardReturnUrl(request, { error: "Enter a valid website address, for example https://stage.example.co.za" }) + anchor);
+    if (isBroadSiteHost(host))
+      return redirect(dashboardReturnUrl(request, { error: "Enter the full website address, not just an ending such as co.za." }) + anchor);
+    if (allowed.length >= 25)
+      return redirect(dashboardReturnUrl(request, { error: "You can approve up to 25 websites for one chatbot." }) + anchor);
+    if (!allowed.includes(parsed.origin)) allowed.push(parsed.origin);
+  }
+  await env.DB.prepare("UPDATE chatbots SET allowed_domains_json=?,updated_at=? WHERE id=? AND user_id=?").bind(JSON.stringify(allowed), (/* @__PURE__ */ new Date()).toISOString(), chatbotId, user.id).run();
+  return redirect(dashboardReturnUrl(request) + anchor);
+}
+__name(updateAllowedSites, "updateAllowedSites");
 async function updateChatbotDetails(request, env, chatbotId) {
   if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
   const user = await currentUser(request, env);
@@ -11170,6 +11260,9 @@ async function routeFiseRequest(request, env, url) {
       }
       if (url.pathname === "/api/scans/status" && request.method === "GET")
         return scanStatus(request, env);
+      const allowedSitesMatch = url.pathname.match(/^\/api\/chatbots\/([^/]+)\/allowed-sites$/);
+      if (allowedSitesMatch && request.method === "POST")
+        return updateAllowedSites(request, env, decodeURIComponent(allowedSitesMatch[1]));
       const deletionRequestMatch = url.pathname.match(
         /^\/api\/chatbots\/([^/]+)\/delete-request$/
       );
