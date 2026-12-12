@@ -7716,17 +7716,29 @@ var sharedStyles = html`
   .dash-management-grid{grid-template-columns:1fr}
   .install-block>small{color:#050505!important;font-weight:850}
   .install-block .embed-code{padding:14px 16px;color:#fff!important;background:#0b0b0c!important;font-size:10px;line-height:1.55}
-  .dash-sites-card{display:grid;gap:12px;padding:17px 18px;border:1px solid #dedfdd;border-radius:12px;background:#fff}
-  .dash-sites-card h2{margin:0 0 4px;color:#090909;font-size:17px;letter-spacing:-.02em}
-  .dash-sites-card p{max-width:640px;margin:0;color:#7b6d5e;font-size:12px;line-height:1.5}
+  .dash-sites-card{border:1px solid #dedfdd;border-radius:12px;background:#fff}
+  .dash-sites-card>summary{display:flex;align-items:center;gap:12px;padding:15px 18px;cursor:pointer;list-style:none}
+  .dash-sites-card>summary::-webkit-details-marker{display:none}
+  .dash-sites-title{display:grid;gap:3px;flex:1 1 auto;min-width:0}
+  .dash-sites-title strong{color:#090909;font-size:15px;letter-spacing:-.01em}
+  .dash-sites-title small{color:#7b6d5e;font-size:11px}
+  .dash-sites-count{flex:0 0 auto;padding:4px 10px;border:1px solid #e0e1de;border-radius:999px;color:#3d3d42;background:#f6f6f5;font-size:10px;font-weight:800}
+  .dash-sites-chevron{flex:0 0 auto;width:9px;height:9px;margin:0 3px 3px 0;border-right:2px solid #555;border-bottom:2px solid #555;transform:rotate(45deg);transition:transform .18s ease}
+  .dash-sites-card[open]>summary .dash-sites-chevron{margin-bottom:-3px;transform:rotate(-135deg)}
+  .dash-sites-card[open]>summary{border-bottom:1px solid #ececea}
+  .dash-sites-body{display:grid;gap:12px;padding:14px 18px 17px}
   .dash-sites-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
-  .dash-sites-list:empty{display:none}
-  .dash-sites-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid #e4e5e2;border-radius:8px;background:#fafafa;font-size:12px;word-break:break-all}
+  .dash-sites-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid #e4e5e2;border-radius:8px;background:#fafafa;font-size:12px;overflow-wrap:anywhere}
+  .dash-sites-list li em{flex:0 0 auto;color:#167044;font-size:10px;font-style:normal;font-weight:800}
   .dash-sites-list form{margin:0;flex:0 0 auto}
-  .dash-sites-form{display:flex;flex-wrap:wrap;gap:8px}
-  .dash-sites-form input[type=text]{flex:1 1 240px;min-height:40px;padding:0 12px;border:1px solid #cfd3d7;border-radius:8px;font:inherit;font-size:13px}
-  .dash-sites-card button{min-height:40px;padding:0 15px;border:1px solid #111;border-radius:8px;color:#fff;background:#111;cursor:pointer;font-size:11px;font-weight:800}
-  .dash-sites-list button{min-height:30px;padding:0 10px;border-color:#cfd3d7;color:#111;background:#fff;font-size:10px}
+  .dash-sites-form{display:flex;flex-wrap:nowrap;align-items:stretch;gap:8px;margin:0}
+  .dash-sites-input{flex:1 1 auto;min-width:0;height:42px;box-sizing:border-box;padding:0 13px;border:1px solid #cfd3d7;border-radius:8px;color:#111;background:#fff;font-family:inherit;font-size:13px}
+  .dash-sites-input:focus{border-color:#111;outline:2px solid rgba(17,17,17,.12);outline-offset:0}
+  .dash-sites-card button.dash-sites-submit{flex:0 0 auto;height:42px;min-width:96px;padding:0 20px;border:1px solid #111!important;border-radius:8px;color:#fff!important;background:#111!important;font-family:inherit;font-size:12px!important;font-weight:800;line-height:1;white-space:nowrap;cursor:pointer;-webkit-appearance:none;appearance:none}
+  .dash-sites-card button.dash-sites-submit:hover{background:#000!important}
+  .dash-sites-card button.dash-sites-remove{height:30px;padding:0 11px;border:1px solid #cfd3d7;border-radius:7px;color:#111!important;background:#fff!important;font-family:inherit;font-size:10px!important;font-weight:800;cursor:pointer}
+  .dash-sites-note{margin:0;color:#7b6d5e;font-size:11px;line-height:1.5}
+  @media(max-width:520px){.dash-sites-form{flex-wrap:wrap}.dash-sites-input{flex:1 1 100%}.dash-sites-card button.dash-sites-submit{flex:1 1 100%}}
   .dash-delete-card{padding:17px 18px}
   .dash-delete-card .dash-delete-trigger{min-height:42px;padding:0 19px;border:1px solid #c71920;border-radius:7px;color:#fff;background:#dc2626;box-shadow:0 7px 16px rgba(185,28,28,.16);cursor:pointer;font-size:10px;font-weight:850;transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
   .dash-delete-card .dash-delete-trigger:hover{transform:translateY(-2px) scale(1.025);background:#c71920;box-shadow:0 12px 24px rgba(185,28,28,.25)}
@@ -8401,6 +8413,7 @@ function dashboardPage(user, chatbots, platformOrigin, message = "", isError = f
       const conversationsRemaining = Math.max(0, conversationLimit - conversationUsed);
       const usagePercent = Math.min(100, Math.round(conversationUsed / conversationLimit * 100));
       const isFree = planCode === "free";
+      const sitesOpen = /^Approved websites updated|website address|up to 25 websites|ending such as/i.test(String(message || ""));
       return html`<div class="dash-chatbot-stack">
               <section class="dash-active-card">
                 <div class="dash-chatbot-identity">
@@ -8455,17 +8468,25 @@ function dashboardPage(user, chatbots, platformOrigin, message = "", isError = f
                 </div>
               </details>
 
-              ${isFree ? "" : html`<section class="dash-sites-card" id="allowed-sites-${escapeHtml(encodeURIComponent(bot.id))}">
-                <div class="dash-sites-copy"><h2>Approved websites</h2><p>${escapeHtml(allowedSiteHost(bot.website_url) || "Your website")} is approved automatically, including www, every page and its subdomains. Add any other website, such as a staging or customer site, that should be allowed to show this chatbot.</p></div>
-                <ul class="dash-sites-list">
-                  ${extraAllowedSites(bot).map((site) => html`<li><span>${escapeHtml(site)}</span><form method="post" action="/api/chatbots/${encodeURIComponent(bot.id)}/allowed-sites${embedded ? "?embed=1" : ""}"><input type="hidden" name="action" value="remove"><input type="hidden" name="site" value="${escapeHtml(site)}"><button type="submit">Remove</button></form></li>`).join("")}
-                </ul>
-                <form class="dash-sites-form" method="post" action="/api/chatbots/${encodeURIComponent(bot.id)}/allowed-sites${embedded ? "?embed=1" : ""}">
-                  <input type="hidden" name="action" value="add">
-                  <input type="text" name="site" placeholder="https://stage.example.co.za" maxlength="300" required aria-label="Website address to approve">
-                  <button type="submit">Approve website</button>
-                </form>
-              </section>`}
+              ${isFree ? "" : html`<details class="dash-sites-card" id="allowed-sites-${escapeHtml(encodeURIComponent(bot.id))}"${sitesOpen ? " open" : ""}>
+                <summary>
+                  <span class="dash-sites-title"><strong>Approved websites</strong><small>Choose where this chatbot can appear</small></span>
+                  <span class="dash-sites-count">${1 + extraAllowedSites(bot).length} approved</span>
+                  <span class="dash-sites-chevron" aria-hidden="true"></span>
+                </summary>
+                <div class="dash-sites-body">
+                  <ul class="dash-sites-list">
+                    <li class="dash-sites-primary"><span>${escapeHtml(allowedSiteHost(bot.website_url) || "Your website")}</span><em>Primary · approved automatically</em></li>
+                    ${extraAllowedSites(bot).map((site) => html`<li><span>${escapeHtml(site)}</span><form method="post" action="/api/chatbots/${encodeURIComponent(bot.id)}/allowed-sites${embedded ? "?embed=1" : ""}"><input type="hidden" name="action" value="remove"><input type="hidden" name="site" value="${escapeHtml(site)}"><button class="dash-sites-remove" type="submit">Remove</button></form></li>`).join("")}
+                  </ul>
+                  <form class="dash-sites-form" method="post" action="/api/chatbots/${encodeURIComponent(bot.id)}/allowed-sites${embedded ? "?embed=1" : ""}">
+                    <input type="hidden" name="action" value="add">
+                    <input class="dash-sites-input" type="text" name="site" placeholder="https://stage.example.co.za" maxlength="300" required autocomplete="off" aria-label="Website address to approve">
+                    <button class="dash-sites-submit" type="submit">Approve</button>
+                  </form>
+                  <p class="dash-sites-note">Your website is approved automatically, including www, every page and its subdomains. Approved sites work the same way.</p>
+                </div>
+              </details>`}
               <section class="dash-delete-card">
                 <div><h2>Delete chatbot</h2><p>Secure email confirmation is required before this chatbot can be deleted.</p></div>
                 <button class="dash-delete-trigger" type="button" data-delete-open="delete-dialog-${escapeHtml(bot.id)}">Delete chatbot</button>
@@ -9535,6 +9556,7 @@ async function showDashboard(request, env) {
     message = "The chatbot and its related data were permanently deleted.";
   if (url.searchParams.get("onboarding") === "complete")
     message = "Your chatbot is fully set up and ready to use.";
+  if (url.searchParams.get("sites")) message = "Approved websites updated.";
   if (url.searchParams.get("error")) {
     message = url.searchParams.get("error");
     isError = true;
@@ -10266,6 +10288,7 @@ async function updateAllowedSites(request, env, chatbotId) {
   const row = await env.DB.prepare("SELECT id,website_url,allowed_domains_json FROM chatbots WHERE id=? AND user_id=? LIMIT 1").bind(chatbotId, user.id).first();
   if (!row) return redirect(dashboardReturnUrl(request, { error: "Chatbot not found." }));
   const anchor = "#allowed-sites-" + encodeURIComponent(chatbotId);
+  const back = (extra = {}) => dashboardReturnUrl(request, { sites: chatbotId, ...extra }) + anchor;
   const form = await request.formData();
   const action = String(form.get("action") || "add");
   const site = String(form.get("site") || "").trim().slice(0, 300);
@@ -10280,15 +10303,20 @@ async function updateAllowedSites(request, env, chatbotId) {
     }
     const host = parsed && ["http:", "https:"].includes(parsed.protocol) ? allowedSiteHost(parsed.href) : "";
     if (!site || !host)
-      return redirect(dashboardReturnUrl(request, { error: "Enter a valid website address, for example https://stage.example.co.za" }) + anchor);
+      return redirect(back({ error: "Enter a valid website address, for example https://stage.example.co.za" }));
     if (isBroadSiteHost(host))
-      return redirect(dashboardReturnUrl(request, { error: "Enter the full website address, not just an ending such as co.za." }) + anchor);
+      return redirect(back({ error: "Enter the full website address, not just an ending such as co.za." }));
     if (allowed.length >= 25)
-      return redirect(dashboardReturnUrl(request, { error: "You can approve up to 25 websites for one chatbot." }) + anchor);
+      return redirect(back({ error: "You can approve up to 25 websites for one chatbot." }));
     if (!allowed.includes(parsed.origin)) allowed.push(parsed.origin);
   }
+  try {
+    const primaryOrigin = new URL(row.website_url).origin;
+    if (!allowed.includes(primaryOrigin)) allowed.unshift(primaryOrigin);
+  } catch {
+  }
   await env.DB.prepare("UPDATE chatbots SET allowed_domains_json=?,updated_at=? WHERE id=? AND user_id=?").bind(JSON.stringify(allowed), (/* @__PURE__ */ new Date()).toISOString(), chatbotId, user.id).run();
-  return redirect(dashboardReturnUrl(request) + anchor);
+  return redirect(back());
 }
 __name(updateAllowedSites, "updateAllowedSites");
 async function updateChatbotDetails(request, env, chatbotId) {
