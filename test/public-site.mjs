@@ -183,3 +183,13 @@ test('widget popular questions come from the scanned site, not the typed busines
   assert.doesNotMatch(saved.popular_questions.join(' '), /Cape Tou/);
   assert.match(saved.popular_questions[0], /Affordable Roofing/);
 });
+
+test('the served widget script parses and moves the launcher clear of customer widgets', async () => {
+  const { env } = environment();
+  const response = await worker.fetch(new Request(origin + '/widget.js'), env);
+  assert.equal(response.status, 200);
+  const body = await response.text();
+  assert.doesNotThrow(() => new Script(body));
+  assert.match(body, /function widgetAvoidObstacles/);
+  assert.match(body, /script\.__fiseAvoid=avoid/);
+});

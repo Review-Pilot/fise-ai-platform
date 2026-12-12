@@ -2067,6 +2067,7 @@ Date: ${lead.created_at}`
     const panel = root.querySelector(".panel");
     const launcher = root.querySelector(".launcher");
     const callout = root.querySelector(".callout");
+    const avoidObstacles = typeof script.__fiseAvoid === "function" ? script.__fiseAvoid({ host, launcher, callout }) : () => {};
     const close = root.querySelector(".close");
     const quickActions = root.querySelector(".quick-actions");
     const quickTrigger = root.querySelector(".quick-trigger");
@@ -2114,7 +2115,7 @@ Date: ${lead.created_at}`
     }
 
     launcher.onclick = () => { panel.classList.add("open"); callout.style.display = "none"; launcher.style.display = "none"; input.focus(); };
-    close.onclick = () => { panel.classList.remove("open"); quickMenu.classList.remove("open"); launcher.style.display = "grid"; };
+    close.onclick = () => { panel.classList.remove("open"); quickMenu.classList.remove("open"); launcher.style.display = "grid"; avoidObstacles(); };
     historyTrigger.onclick = () => { panel.classList.add("history"); quickMenu.classList.remove("open"); loadHistory(); };
     historyNew.onclick = () => { panel.classList.remove("history"); resetMessages(true); input.focus(); };
     quickTrigger.onclick = () => { const open = quickMenu.classList.toggle("open"); quickTrigger.setAttribute("aria-expanded", open ? "true" : "false"); };
@@ -2427,6 +2428,7 @@ Date: ${lead.created_at}`
         <div class="composer-wrap"><form class="composer"><input class="file-input hidden" type="file" accept=".pdf,.txt,.md,.doc,.docx,.rtf,.csv,.tsv,.xls,.xlsx,.ppt,.pptx"><div class="attachment-bar"><span class="attachment-name"></span><button class="remove-file" type="button">Remove</button></div><textarea class="input" maxlength="2000" rows="2" placeholder="Message ${name}\u2026" aria-label="Your message"></textarea><div class="composer-actions"><div class="tool-group"><button class="tool attach" type="button" title="Attach a file" aria-label="Attach a file"><svg viewBox="0 0 24 24"><path d="M21.4 11.6 12 21a6 6 0 0 1-8.5-8.5l9.1-9.1a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><button class="tool mic" type="button" title="Record a voice message" aria-label="Record a voice message"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button></div><button class="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M21.76 2.24a1 1 0 0 0-1.08-.22L2.62 9.22a1 1 0 0 0 .06 1.88l7.17 2.39 2.39 7.17a1 1 0 0 0 .91.68h.04a1 1 0 0 0 .92-.61l7.86-17.4a1 1 0 0 0-.21-1.09ZM11.4 12.6l-5.32-1.77 10.64-4.24-5.32 6.01Z"/></svg></button></div></form><div class="powered"><a href="https://www.fiseai.co.za" target="_blank" rel="noopener noreferrer"><strong>Powered by FiseAI</strong></a></div></div>
       </section>`;
       const panel = root.querySelector(".panel"), launcher = root.querySelector(".launcher"), callout = root.querySelector(".callout");
+      const avoidObstacles = typeof script.__fiseAvoid === "function" ? script.__fiseAvoid({ host, launcher, callout }) : () => {};
       const close = root.querySelector(".close"), historyTrigger = root.querySelector(".history-trigger"), historyList = root.querySelector(".history-list"), historyNew = root.querySelector(".history-new");
       const form = root.querySelector(".composer"), input = root.querySelector(".input"), send = root.querySelector(".send"), messages = root.querySelector(".messages");
       const attach = root.querySelector(".attach"), fileInput = root.querySelector(".file-input"), attachmentBar = root.querySelector(".attachment-bar"), attachmentName = root.querySelector(".attachment-name"), removeFile = root.querySelector(".remove-file"), mic = root.querySelector(".mic");
@@ -2457,6 +2459,7 @@ Date: ${lead.created_at}`
       close.onclick = () => {
         panel.classList.remove("open", "history");
         launcher.style.display = "grid";
+        avoidObstacles();
       };
       historyTrigger.onclick = () => {
         if (panel.classList.toggle("history")) loadHistory();
@@ -3028,13 +3031,120 @@ Date: ${lead.created_at}`
     __name(safe, "safe");
   }
   __name(widgetBootstrapV2Clean, "widgetBootstrapV2Clean");
+  function widgetAvoidObstacles(ctx) {
+    const host = ctx && ctx.host, launcher = ctx && ctx.launcher, callout = ctx && ctx.callout;
+    if (!host || !launcher || typeof document.elementsFromPoint !== "function") return () => {};
+    const GAP = 12, MAX_PASSES = 8, MAX_SHIFT = 0.55;
+    const cache = new Map();
+    let timer = 0, poll = 0, observer = null, stopped = false;
+    const parentOf = (node) => {
+      if (node.parentElement) return node.parentElement;
+      const rootNode = node.getRootNode ? node.getRootNode() : null;
+      return rootNode && rootNode.host ? rootNode.host : null;
+    };
+    const fixedAncestor = (element) => {
+      let node = element;
+      for (let depth = 0; node && depth < 40; depth += 1) {
+        if (node === host || node === document.body || node === document.documentElement) return null;
+        let position = cache.get(node);
+        if (position === undefined) {
+          position = getComputedStyle(node).position;
+          cache.set(node, position);
+        }
+        if (position === "fixed" || position === "sticky") return node;
+        node = parentOf(node);
+      }
+      return null;
+    };
+    const stackAt = (x, y) => {
+      const found = [];
+      const collect = (scope, depth) => {
+        for (const element of scope.elementsFromPoint(x, y)) {
+          if (element === host) continue;
+          found.push(element);
+          if (depth < 3 && element.shadowRoot && element.shadowRoot !== scope) collect(element.shadowRoot, depth + 1);
+        }
+      };
+      collect(document, 0);
+      return found;
+    };
+    const blockerTop = (left, top, size, vw, vh) => {
+      let best = null;
+      const marks = [0.12, 0.38, 0.62, 0.88];
+      for (const fy of marks) {
+        for (const fx of marks) {
+          const x = Math.round(left + size * fx), y = Math.round(top + size * fy);
+          if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
+          for (const element of stackAt(x, y)) {
+            const fixed = fixedAncestor(element);
+            if (!fixed) continue;
+            const style = getComputedStyle(fixed);
+            if (Number(style.opacity) < 0.05 || style.visibility === "hidden" || style.display === "none") continue;
+            let rect = fixed.getBoundingClientRect();
+            if (!(rect.width * rect.height > 0)) rect = element.getBoundingClientRect();
+            if (rect.width * rect.height > vw * vh * 0.5) continue;
+            if (best === null || rect.top < best) best = rect.top;
+          }
+        }
+      }
+      return best;
+    };
+    const run = () => {
+      timer = 0;
+      if (stopped) return;
+      if (!host.isConnected) { stop(); return; }
+      if (launcher.style.display === "none") return;
+      cache.clear();
+      launcher.style.bottom = "";
+      if (callout) callout.style.bottom = "";
+      const launcherStyle = getComputedStyle(launcher);
+      const base = parseFloat(launcherStyle.bottom) || 20;
+      const right = parseFloat(launcherStyle.right) || 20;
+      const size = launcher.offsetHeight || 70;
+      const calloutGap = callout ? (parseFloat(getComputedStyle(callout).bottom) || base + 84) - base : 0;
+      const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      let bottom = base;
+      for (let pass = 0; pass < MAX_PASSES; pass += 1) {
+        const top = blockerTop(vw - right - size, vh - bottom - size, size, vw, vh);
+        if (top === null) break;
+        const next = vh - top + GAP;
+        if (next <= bottom) break;
+        bottom = next;
+      }
+      if (bottom > vh * MAX_SHIFT) bottom = base;
+      if (bottom !== base) {
+        launcher.style.bottom = bottom + "px";
+        if (callout) callout.style.bottom = bottom + calloutGap + "px";
+      }
+    };
+    const schedule = () => { if (!timer && !stopped) timer = setTimeout(run, 300); };
+    const stop = () => {
+      stopped = true;
+      clearInterval(poll);
+      if (observer) observer.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
+    };
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, { capture: true, passive: true });
+    window.addEventListener("load", schedule, { once: true });
+    if (typeof MutationObserver === "function") {
+      observer = new MutationObserver(schedule);
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+    }
+    [0, 400, 1200, 2500, 5000].forEach((delay) => setTimeout(run, delay));
+    poll = setInterval(() => { if (!document.hidden) run(); }, 2500);
+    return () => { if (!stopped) setTimeout(run, 0); };
+  }
+  __name(widgetAvoidObstacles, "widgetAvoidObstacles");
   function widgetJavascript() {
     const legacySrc = widgetBootstrap.toString();
     const modernSrc = widgetBootstrapV2Clean.toString();
+    const avoidSrc = widgetAvoidObstacles.toString();
     const nameHelpers = /* @__PURE__ */ new Set(["__name"]);
-    for (const match of (legacySrc + modernSrc).matchAll(/__name\d*(?=\()/g)) nameHelpers.add(match[0]);
+    for (const match of (legacySrc + modernSrc + avoidSrc).matchAll(/__name\d*(?=\()/g)) nameHelpers.add(match[0]);
     const nameShims = Array.from(nameHelpers).map((id) => `const ${id}=(target)=>target;`).join("");
-    return `(()=>{${nameShims}const legacy=${legacySrc};const modern=${modernSrc};const script=document.currentScript;if(!script||script.dataset.fiseLoaded==="1")return;script.dataset.fiseLoaded="1";const key=script.dataset.chatbotKey||"";if(!key)return;const api=new URL(script.src).origin;script.__fiseMount={legacy,modern};fetch(api+"/api/widget/config?key="+encodeURIComponent(key),{mode:"cors"}).then((response)=>response.ok?response.json():Promise.reject(new Error("Unavailable"))).then((config)=>{if(script.dataset.forceVersion==="1"||script.dataset.forceVersion==="2")config.widget_version=script.dataset.forceVersion;script.__fiseConfig=config;(config.widget_version==="2"?modern:legacy)(config,script)}).catch((error)=>console.warn("Fise widget:",error.message));})();`;
+    return `(()=>{${nameShims}const legacy=${legacySrc};const modern=${modernSrc};const avoid=${avoidSrc};const script=document.currentScript;if(!script||script.dataset.fiseLoaded==="1")return;script.dataset.fiseLoaded="1";const key=script.dataset.chatbotKey||"";if(!key)return;const api=new URL(script.src).origin;script.__fiseMount={legacy,modern};script.__fiseAvoid=avoid;fetch(api+"/api/widget/config?key="+encodeURIComponent(key),{mode:"cors"}).then((response)=>response.ok?response.json():Promise.reject(new Error("Unavailable"))).then((config)=>{if(script.dataset.forceVersion==="1"||script.dataset.forceVersion==="2")config.widget_version=script.dataset.forceVersion;script.__fiseConfig=config;(config.widget_version==="2"?modern:legacy)(config,script)}).catch((error)=>console.warn("Fise widget:",error.message));})();`;
   }
   __name(widgetJavascript, "widgetJavascript");
   function serveWidgetScript2() {
