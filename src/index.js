@@ -1715,7 +1715,7 @@ ${tone}`;
     ].filter(Boolean).join("\n");
     const userContent = attachmentId ? [{ type: "input_text", text: message || "Please review the attached file and help me with it." }, { type: "input_file", file_id: attachmentId }] : message;
     const basePayload = {
-      model: bot.model || "gpt-5-mini",
+      model: chatModelCandidates(env, bot)[0],
       instructions,
       input: [...history, { role: "user", content: userContent }],
       tools: [{ type: "file_search", vector_store_ids: [bot.vector_store_id], max_num_results: FILE_SEARCH_RESULTS }],
@@ -1726,11 +1726,7 @@ ${tone}`;
     let openaiResponse;
     let data = {};
     try {
-      openaiResponse = await fetch("https://api.openai.com/v1/responses", {
-        method: "POST",
-        headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, "content-type": "application/json" },
-        body: JSON.stringify({ ...basePayload, stream: wantsStream })
-      });
+      openaiResponse = await openAIResponsesWithFallback(env, basePayload, { stream: wantsStream, bot });
     } catch (error) {
       await deleteTemporaryOpenAIFile(env, attachmentId);
       console.error("OpenAI chat request failed", error);
@@ -10283,14 +10279,7 @@ async function suggestChatbotGreeting(request, env, chatbotId) {
   let response2;
   let data = {};
   try {
-    response2 = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${env.OPENAI_API_KEY}`,
-        "content-type": "application/json"
-      },
-      body: JSON.stringify({
-        model: bot.model || "gpt-5-mini",
+    response2 = await openAIResponsesWithFallback(env, {
         instructions: `Create one concise, welcoming opening message for ${bot.name}, the website chatbot for ${bot.business_name || "this business"}. Use the scanned website to mention one or two specific things the visitor can get help with. Include the chatbot name and end with a clear question. Use no more than 25 words. Return only the message as plain text.`,
         input: [
           {
@@ -10313,9 +10302,7 @@ async function suggestChatbotGreeting(request, env, chatbotId) {
         reasoning: { effort: "low" },
         max_output_tokens: 500,
         store: false
-      }),
-      signal: AbortSignal.timeout(15e3)
-    });
+      }, { bot, signal: AbortSignal.timeout(15e3) });
     data = await response2.json().catch(() => ({}));
   } catch (error) {
     console.error(
@@ -10355,6 +10342,44 @@ function googleSheetsWebhook(value) {
   return null;
 }
 __name(googleSheetsWebhook, "googleSheetsWebhook");
+var CHAT_MODEL_FALLBACKS = ["gpt-6.1-terra", "gpt-5.6-terra", "gpt-5.4-mini"];
+var RETIRED_CHAT_MODELS = /* @__PURE__ */ new Set(["gpt-5-mini", "gpt-5-mini-2025-08-07"]);
+var workingChatModel = "";
+function chatModelCandidates(env, bot) {
+  const list = [];
+  const add = (value) => {
+    const model = String(value || "").trim();
+    if (/^[A-Za-z0-9._-]{1,80}$/.test(model) && !RETIRED_CHAT_MODELS.has(model) && !list.includes(model)) list.push(model);
+  };
+  add(bot && bot.model);
+  add(env && env.CHAT_MODEL);
+  add(workingChatModel);
+  CHAT_MODEL_FALLBACKS.forEach(add);
+  return list;
+}
+__name(chatModelCandidates, "chatModelCandidates");
+async function openAIResponsesWithFallback(env, payload, options = {}) {
+  const candidates = chatModelCandidates(env, options.bot);
+  let response;
+  for (let index = 0; index < candidates.length; index += 1) {
+    payload.model = candidates[index];
+    response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify({ ...payload, stream: Boolean(options.stream) }),
+      ...options.signal ? { signal: options.signal } : {}
+    });
+    if (response.ok || index === candidates.length - 1) break;
+    if (response.status !== 400 && response.status !== 404) break;
+    const detail = await response.clone().json().catch(() => ({}));
+    const code = String(detail?.error?.code || ""), message = String(detail?.error?.message || "");
+    if (code !== "model_not_found" && !(response.status === 404 && /\bmodel\b/i.test(message))) break;
+    console.error("OpenAI model unavailable, trying the next one", payload.model, code);
+  }
+  if (response && response.ok) workingChatModel = payload.model;
+  return response;
+}
+__name(openAIResponsesWithFallback, "openAIResponsesWithFallback");
 function allowedSiteHost(value) {
   try {
     const raw = String(value || "").trim();
