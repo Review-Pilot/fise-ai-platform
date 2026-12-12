@@ -193,3 +193,32 @@ test('the served widget script parses and moves the launcher clear of customer w
   assert.match(body, /function widgetAvoidObstacles/);
   assert.match(body, /script\.__fiseAvoid=avoid/);
 });
+
+test('chat keeps answering when OpenAI retires the stored model', async () => {
+  const bot = { id: 'b1', user_id: 'u', name: 'Alex', business_name: 'Test Co', website_url: 'https://example.co.za', status: 'ready', public_key: 'pk', vector_store_id: 'vs', model: 'gpt-5-mini', primary_colour: '#111111', greeting: 'Hi', allowed_domains_json: '[]', popular_questions_json: '[]', ui_settings_json: '{}', default_size: 'large', allow_files: 1, allow_voice: 1, lead_capture_enabled: 0, subscription_status: 'active', plan_code: 'grow', answer_length: 'short', formality: 'professional', instructions: '', system_prompt_append: '' };
+  const statement = (sql) => ({ bind() { return this; },
+    async first() { if (sql.includes('FROM chatbots c')) return bot; if (sql.includes('COUNT(*)')) return { total: 0 }; return null; },
+    async run() { return {}; },
+    async all() { return { results: [] }; } });
+  const env = { OPENAI_API_KEY: 'test-key', DB: { prepare: statement, async batch() { return []; } } };
+  const tried = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith('https://api.openai.com/')) return realFetch(url, init);
+    const payload = JSON.parse(init.body);
+    tried.push(payload.model);
+    if (payload.model === 'gpt-6.1-terra') return new Response(JSON.stringify({ error: { message: 'The model `gpt-6.1-terra` does not exist', code: 'model_not_found' } }), { status: 404 });
+    return new Response(JSON.stringify({ output_text: 'Happy to help with that.', output: [], usage: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const request = new Request(origin + '/api/widget/chat?key=pk', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ message: 'What do you offer?', visitor_id: 'visitor-12345678', page_url: origin + '/', stream: false }) });
+    const response = await worker.fetch(request, env);
+    const data = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(data));
+    assert.match(data.reply, /Happy to help/);
+    assert.deepEqual(tried, ['gpt-6.1-terra', 'gpt-5.6-terra']);
+    assert.ok(!tried.includes('gpt-5-mini'));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
