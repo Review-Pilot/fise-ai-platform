@@ -1,0 +1,123 @@
+// Homepage sections for the 2026-12 redesign. Styles live in public/home-v3.css and behaviour in public/home-v3.js.
+const TABS = [
+  ["answers", "Grounded answers", "Replies come from the pages you scanned, with a clear next step.", "fise-ui-answer.webp", 1400, 826, "A Fise chat answering a visitor's question about roofing services, with a link to the contact form", "A visitor asks what the business does. Fise answers from the scanned website and points to the contact form."],
+  ["questions", "Suggested questions", "Popular questions built from your own site start the conversation.", "fise-ui-questions.webp", 1400, 827, "The Fise chat window showing four suggested questions built from the business website", "Suggested questions are created from your own pages and appear as soon as the chat opens."],
+  ["history", "Conversation history", "Visitors can pick an earlier chat back up whenever they return.", "fise-ui-history.webp", 1400, 823, "The Fise chat showing a visitor's list of earlier conversations", "Earlier conversations stay one click away from the chat menu."],
+  ["leads", "Lead inbox", "Every enquiry arrives with the visitor\u2019s question and contact details.", "fise-ui-leads.webp", 1400, 523, "The Fise leads dashboard listing a captured enquiry with export buttons for Excel, CSV, JSON and text", "Captured leads list the visitor\u2019s details and question. Download them as Excel, CSV, JSON or text."],
+  ["new", "What\u2019s new", "Recent improvements, shipped to every assistant.", null]
+];
+export function homeHero(t, esc, news) {
+  return `<section class="hv-hero" aria-labelledby="fx-hero-title"><div class="hv-bloom" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="fx-container hv-hero-grid">
+<div>
+<a class="hv-badge-new" href="#insights"><b>NEW</b>${esc(news[0].title)}</a>
+<h1 id="fx-hero-title">${esc(t("hero_title"))}</h1>
+<p class="hv-sub">${esc(t("hero_text"))}</p>
+<div class="hv-hero-ctas"><a class="fx-btn fx-btn-primary" href="/login?mode=signup">Start free <span class="fx-arrow" aria-hidden="true">→</span></a><a class="fx-btn fx-btn-secondary" href="#install">Watch the demo</a></div>
+<p class="hv-note">Free plan · no card required</p>
+</div>
+<div class="hv-stage" id="stage"><div class="hv-tilt" id="tilt">
+<div class="hv-bot" id="botw">
+<div class="hv-bot-h"><div class="hv-nc">New chat <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div><strong>Assistant</strong>
+<div class="hv-bot-ic"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="2"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2"/></svg><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></div></div>
+<div class="hv-bot-b" id="chat" aria-live="polite"></div>
+<div class="hv-bot-in"><span>Message Assistant…</span><div><span><svg viewBox="0 0 24 24"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4L14 7.5"/></svg><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></span><u><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg></u></div></div>
+<div class="hv-bot-pw">Powered by FiseAI</div></div>
+<div class="hv-chip hv-c1"><em><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></em><div>Lead captured<small>Quote request · 2s ago</small></div></div>
+<div class="hv-chip hv-c2"><em><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></em><div>Answered in 2.1s<small>From 4 of your pages</small></div></div>
+<div class="hv-chip hv-c3"><em><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></em><div>Working 24/7<small>Weekends included</small></div></div>
+</div></div>
+</div></section>`;
+}
+export function homeStory(t, esc) {
+  return `<section class="hv-sec hv-story" id="how" aria-labelledby="how-t">
+<div class="fx-container">
+<p class="hv-eyebrow hv-rv"><span class="dot"></span>How it works</p>
+<h2 class="hv-h hv-rv" id="how-t" style="--d:1;max-width:760px">${esc(t("steps_title"))}</h2>
+<div class="hv-story-grid">
+<div class="hv-stage-col"><div class="hv-deck" id="deck"><div class="hv-deck-in" id="deckin"><div class="hv-ghost hv-g2"></div><div class="hv-ghost hv-g1"></div>
+<div class="hv-panel"><div class="hv-p-bar"><i></i><i></i><i></i><span id="pbar">Quick setup</span></div>
+
+<div class="hv-scene hv-on" data-i="0"><div class="hv-u-k">Quick setup</div><div class="hv-u-t">Create your chatbot</div><p class="hv-u-s">Complete all three steps. Your dashboard opens when the chatbot is fully set up.</p>
+<div class="hv-row2"><div class="hv-fld"><label>Business name</label><div><span class="hv-ty" style="--n:10;--dl:.2s">Cape Tours</span></div></div><div class="hv-fld"><label>Chatbot name</label><div><span class="hv-ty" style="--n:19;--dl:.9s">Cape Tours Assistant</span></div></div></div>
+<div class="hv-fld"><label>Website URL</label><div><span class="hv-ty" style="--n:30;--dl:1.7s">https://www.capetours.example</span></div></div>
+<div class="hv-ubtn">Continue to website scan</div>
+<div class="hv-scan"><b>Scanning your website</b> · reading up to 100 public pages<div><i></i></div></div></div>
+
+<div class="hv-scene" data-i="1"><div class="hv-u-k">Customise and launch</div><div class="hv-u-t">Make it yours</div><p class="hv-u-s">Set the name, colour, greeting and tone. Preview every change live.</p>
+<div class="hv-fld"><label>Opening message</label><div><span class="hv-ty" style="--n:25;--dl:.2s">Hi! How can I help you today?</span></div></div>
+<div class="hv-row2"><div class="hv-fld"><label>Tone</label><div>Professional</div></div><div class="hv-fld"><label>Brand colour</label><div style="background:#fff"><span class="hv-sw"><i></i><i></i><i></i><i></i></span></div></div></div>
+<div class="hv-mini">Message Assistant…<u><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg></u></div></div>
+
+<div class="hv-scene" data-i="2"><div class="hv-u-k">Installation &amp; technical info</div><div class="hv-u-t">Paste one line</div><p class="hv-u-s">Add your install code to any website platform.</p>
+<div class="hv-code">&lt;<em>script</em> <span>src</span>="https://www.fiseai.co.za/widget.js"<br><span>data-chatbot-key</span>="fise_••••••••"&gt;&lt;/<em>script</em>&gt;</div>
+<div class="hv-pf"><span>WordPress</span><span>Wix</span><span>Shopify</span><span>Squarespace</span><span>Hostinger</span></div>
+<div class="hv-live">Your assistant is live on every page</div></div>
+
+<div class="hv-scene" data-i="3"><div class="hv-u-k">Leads</div><div class="hv-u-t">Capture and follow up</div><p class="hv-u-s">Every enquiry arrives with the visitor’s question and contact details.</p>
+<div class="hv-tbl"><div class="hv-tr hv-h"><span>Name</span><span>Contact</span><span>Question</span></div>
+<div class="hv-tr hv-n" style="--dl:.2s"><span>Thandi M.</span><span>thandi@…</span><span>Do you offer airport transfers?</span></div>
+<div class="hv-tr hv-n" style="--dl:1.1s"><span>James P.</span><span>082 555 …</span><span>Can I book a private safari?</span></div>
+<div class="hv-tr hv-n" style="--dl:2s"><span>Aisha K.</span><span>aisha@…</span><span>Are you available this week?</span></div></div>
+<div class="hv-exp"><span>Excel</span><span>CSV</span><span>JSON</span><span>Text</span></div></div>
+</div></div></div></div>
+
+<ol class="hv-story-steps" id="steps">
+<li class="hv-st hv-on" data-i="0"><span class="hv-no">01</span><h3>${esc(t("step_1_title"))}</h3><p>${esc(t("step_1_text"))}</p><small>Up to 100 pages · files &amp; FAQs welcome</small></li>
+<li class="hv-st" data-i="1"><span class="hv-no">02</span><h3>${esc(t("step_2_title"))}</h3><p>${esc(t("step_2_text"))}</p><small>Name · colour · greeting · tone</small></li>
+<li class="hv-st" data-i="2"><span class="hv-no">03</span><h3>${esc(t("step_3_title"))}</h3><p>${esc(t("step_3_text"))}</p><small>One script tag · no developer needed</small></li>
+<li class="hv-st" data-i="3"><span class="hv-no">04</span><h3>Capture and follow up</h3><p>Leads arrive in your dashboard with the full question, ready for your team to export or email.</p><small>Excel · CSV · JSON · email</small></li>
+</ol>
+</div></div></section>`;
+}
+export function homeProduct(esc, news) {
+  const tabs = TABS.map((x, i) => `<button class="hv-tab" role="tab" type="button" id="hv-tab-${x[0]}" aria-controls="hv-panel-${x[0]}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-i="${i}"><strong>${x[1]}</strong><span class="hv-d">${x[2]}</span><span class="hv-pg"><i></i></span></button>`).join("");
+  const newsHtml = news.map((n) => `<article><time datetime="${n.date}">${esc(n.label)}</time><div><h3>${esc(n.title)}</h3><p>${esc(n.text)}</p></div></article>`).join("");
+  const panels = TABS.map((x, i) => x[3]
+    ? `<figure class="hv-sp${i === 0 ? " hv-on" : ""}" role="tabpanel" id="hv-panel-${x[0]}" aria-labelledby="hv-tab-${x[0]}" style="margin:0"><img src="/${x[3]}" width="${x[4]}" height="${x[5]}" alt="${x[6]}" loading="lazy" decoding="async"><figcaption>${x[7]}</figcaption></figure>`
+    : `<div class="hv-sp" role="tabpanel" id="hv-panel-${x[0]}" aria-labelledby="hv-tab-${x[0]}"><div class="hv-news">${newsHtml}</div></div>`).join("");
+  return `<section class="hv-sec hv-prod" id="features" aria-labelledby="prod-t"><span id="insights" class="hv-anchor"></span>
+<div class="fx-container">
+<p class="hv-eyebrow hv-rv"><span class="dot"></span>Capabilities &amp; AI insights</p>
+<h2 class="hv-h hv-rv" id="prod-t" style="--d:1;max-width:760px">An assistant that gets sharper every week.</h2>
+<p class="hv-lede hv-rv" style="--d:2">See exactly what your visitors ask, what Fise answered, and which conversations became leads.</p>
+<div class="hv-prod-grid">
+<div class="hv-tabs" role="tablist" aria-label="Fise capabilities" aria-orientation="vertical" id="tabs">${tabs}</div>
+<div class="hv-shotwrap"><div class="hv-shot" id="shot"><div class="hv-p-bar"><i></i><i></i><i></i><span id="shotbar">Fise</span></div><div id="panels">${panels}</div></div></div>
+</div></div></section>`;
+}
+export function homeInstall() {
+  return `<section class="hv-sec hv-watch" id="install" aria-labelledby="demo-t"><div class="fx-container">
+<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:30px;flex-wrap:wrap;margin-bottom:28px"><div><p class="hv-eyebrow hv-rv"><span class="dot"></span>See it in action</p><h2 id="demo-t" class="hv-h hv-rv" style="--d:1">Watch it work, then add it to your site.</h2></div>
+<div class="hv-rv" style="--d:2"><div class="hv-seg" role="tablist" aria-label="Choose a video"><button role="tab" aria-selected="true" data-mode="demo">Product demo</button><button role="tab" aria-selected="false" data-mode="install">Install on your site</button></div></div></div>
+<div class="hv-plat" id="plat" hidden role="tablist" aria-label="Website platform"></div>
+<div class="hv-pcard hv-rv">
+<div class="hv-player" id="player"><video id="vid" muted playsinline preload="metadata" aria-label="Walkthrough video"></video><div class="hv-hint" id="hint" aria-live="polite"></div>
+<div class="hv-ctl" data-controls><button type="button" id="pp" aria-label="Pause"><svg viewBox="0 0 24 24" id="ppi"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button><span id="tm">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Video timeline"><span id="td">0:00</span>
+<div class="hv-spd" id="spd"><button type="button" id="spdb" aria-haspopup="true" aria-label="Playback speed">1×</button><ul role="menu" id="spdl"></ul></div>
+<button type="button" id="fsb" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM20 4v6h-2V6h-4V4zM4 20v-6h2v4h4v2zM20 20h-6v-2h4v-4h2z"/></svg></button></div></div>
+<div><p class="hv-psteps-h" id="pst-h">Follow along</p><ol class="hv-psteps" id="psteps"></ol></div>
+</div></div></section>`;
+}
+export function homeBenefits() {
+  return `<section class="hv-ben" aria-labelledby="ben-t"><div class="fx-container"><div style="max-width:720px"><p class="hv-eyebrow hv-rv"><span class="dot"></span>Why Fise</p><h2 id="ben-t" class="hv-h hv-rv" style="--d:1">Your best salesperson never clocks off.</h2></div>
+<div class="hv-bgrid">
+<article class="hv-bc hv-rv" style="--i:0"><div class="hv-vis" aria-hidden="true"><div class="hv-v-hours" id="hours"></div></div><h3>Never miss a lead</h3><p>Visitors get answers at 2am and on weekends, and every enquiry lands in your inbox.</p></article>
+<article class="hv-bc hv-rv" style="--i:1;--d:1"><div class="hv-vis" aria-hidden="true"><div class="hv-v-lines"><i style="--w:90%"></i><i class="hv-hl" style="--w:62%"></i><i style="--w:78%"></i><i style="--w:48%"></i></div></div><h3>Answers from your own site</h3><p>Fise reads your pages and files, so replies match what you actually offer.</p></article>
+<article class="hv-bc hv-rv" style="--i:2;--d:2"><div class="hv-vis" aria-hidden="true"><div class="hv-v-brand"><i></i><i></i><i></i><i></i></div></div><h3>Looks and sounds like you</h3><p>Choose the name, colours, greeting and tone, and preview before it goes live.</p></article>
+<article class="hv-bc hv-rv" style="--i:3;--d:3"><div class="hv-vis" aria-hidden="true"><div class="hv-v-steps"><i>1</i><i>2</i><i>3</i></div></div><h3>Live in minutes</h3><p>Scan your site, customise, paste one line of code. No developer needed.</p></article>
+</div></div></section>`;
+}
+export function homeFaq(faq, esc) {
+  const cats = ["All"].concat([...new Set(faq.map((f) => f[2]))]);
+  const chips = cats.map((c) => `<button type="button" aria-pressed="${c === "All"}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+  const rows = faq.map(([q, a, cat], i) => `<div class="hv-fq${i === 0 ? " hv-open" : ""}" data-c="${esc(cat)}"><button class="hv-fq-q" type="button" aria-expanded="${i === 0}" aria-controls="fa${i}" id="fqq${i}"><span class="hv-n">${String(i + 1).padStart(2, "0")}</span><span class="hv-t">${esc(q)}</span><span class="hv-pm" aria-hidden="true"></span></button><div class="hv-fq-a" id="fa${i}" role="region" aria-labelledby="fqq${i}"><div><p>${esc(a)}</p></div></div></div>`).join("");
+  return `<section class="hv-faq" id="faq" aria-labelledby="faq-t"><div class="hv-bloom" aria-hidden="true"><i></i><i></i><i></i></div><div class="fx-container"><div class="hv-faq-in">
+<div class="hv-faq-top"><p class="hv-eyebrow hv-rv"><span class="hv-dot"></span>FAQ</p><h2 class="hv-h hv-rv" id="faq-t" style="--d:1">Questions, answered.</h2><p class="hv-lede hv-rv" style="--d:2;margin-inline:auto">Search, or pick a topic. Still stuck? We’re one message away.</p></div>
+<div class="hv-search hv-rv" style="--d:3"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="fsearch" type="search" placeholder="Search the questions…" aria-label="Search the FAQ" autocomplete="off"><kbd aria-hidden="true">/</kbd></div>
+<div class="hv-chips" id="chips" role="group" aria-label="Filter by topic">${chips}</div>
+<div class="hv-fq-list" id="fqlist">${rows}</div>
+<div class="hv-fq-empty" id="fqempty"><p style="margin:0 0 14px;font-size:18px;color:var(--fx-ink);font-weight:560">No questions match that.</p><a class="fx-btn fx-btn-primary fx-btn-sm" href="/contact">Talk to us <span class="fx-arrow" aria-hidden="true">→</span></a></div>
+<div class="hv-fq-meta"><span id="fqcount"></span><span>Can’t find it? <a href="/contact" style="color:var(--fx-ink);font-weight:500">Talk to us</a> or browse the <a href="/help" style="color:var(--fx-ink);font-weight:500">help centre</a>.</span></div>
+</div></div></section>`;
+}

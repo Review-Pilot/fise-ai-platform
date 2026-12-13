@@ -54,6 +54,10 @@ body.fx h1,body.fx h2,body.fx h3,body.fx h4{font-family:var(--fx-font);color:inh
 .fx-nav-links{display:flex;align-items:center;gap:32px;font-size:14px;font-weight:500}
 .fx-nav-links a{color:var(--fx-g600);text-decoration:none;padding:6px 0;background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .3s var(--fx-ease),color .2s}
 .fx-nav-links a:hover,.fx-nav-links a[aria-current="page"],.fx-nav-links a.is-active{color:var(--fx-ink);background-size:100% 1px}
+.fx-nav-links a{padding:7px 14px;border:1px solid transparent;border-radius:999px;background-image:none;transition:color .2s,border-color .2s,background-color .2s,box-shadow .2s}
+.fx-nav-links a:hover,.fx-nav-links a:focus-visible,.fx-nav-links a[aria-current="page"],.fx-nav-links a.is-active{color:var(--fx-ink);border-color:var(--fx-g300);background-color:var(--fx-white);box-shadow:0 1px 2px rgba(10,10,10,.06)}
+.fx-nav-signin{border:1px solid transparent}
+.fx-nav-signin:hover{border-color:var(--fx-g300);background:var(--fx-white)}
 .fx-nav-actions{display:flex;align-items:center;gap:8px}
 .fx-nav-signin{font-size:14px;font-weight:500;color:var(--fx-g600)!important;text-decoration:none;padding:10px 14px;border-radius:999px;transition:color .2s,background-color .2s}
 .fx-nav-signin:hover{color:var(--fx-ink)!important;background:var(--fx-g100)}
