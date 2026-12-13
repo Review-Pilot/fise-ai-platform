@@ -13,6 +13,28 @@ if('IntersectionObserver' in window&&!reduce){
   if(flow){const fo=new IntersectionObserver((e)=>{if(e[0].isIntersecting){flow.classList.add('is-visible');fo.disconnect()}},{threshold:.3});fo.observe(flow)}
 }else{doc.querySelector('.fx-flow')?.classList.add('is-visible')}
 
+/* in-page links (#pricing etc.): show the content at once and land on the target without jumping */
+const revealAll=()=>{reveals.forEach((el)=>el.classList.add('is-visible','fx-no-anim'));doc.querySelector('.fx-flow')?.classList.add('is-visible')};
+const hashTarget=(hash)=>{if(!hash||hash.length<2)return null;try{return doc.getElementById(decodeURIComponent(hash.slice(1)))}catch(e){return null}};
+const landOn=(el,smooth)=>{if(!el)return;revealAll();el.scrollIntoView({behavior:smooth&&!reduce?'smooth':'instant',block:'start'})};
+if(hashTarget(location.hash)){
+  revealAll();
+  const settle=()=>landOn(hashTarget(location.hash),false);
+  settle();
+  if(doc.fonts&&doc.fonts.ready)doc.fonts.ready.then(settle);
+  window.addEventListener('load',settle,{once:true});
+}
+doc.addEventListener('click',(e)=>{
+  const a=e.target.closest&&e.target.closest('a[href*="#"]');
+  if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target==='_blank')return;
+  const url=new URL(a.href,location.href);
+  if(url.origin!==location.origin||url.pathname!==location.pathname)return;
+  const el=hashTarget(url.hash);if(!el)return;
+  e.preventDefault();
+  if(location.hash!==url.hash)history.pushState(null,'',url.hash);
+  landOn(el,true);
+});
+
 /* nav: blur on scroll, active section, mobile menu */
 const nav=doc.querySelector('.fx-nav');
 if(nav){
@@ -142,14 +164,14 @@ $$('[data-tabs]').forEach((wrap)=>{
   let closed=false;try{closed=sessionStorage.getItem('fx-promo-closed')==='1'}catch(e){}
   const end=Date.parse(promo.dataset.end||'');
   if(closed||isNaN(end)||Date.now()>=end){promo.remove();return}
-  const out=promo.querySelector('[data-count]');
+  const out=promo.querySelector('[data-promo-count]');
   const pad=(n)=>String(n).padStart(2,'0');
   let timer=0;
   const tick=()=>{
     const left=end-Date.now();
     if(left<=0){clearInterval(timer);promo.remove();return}
     const s=Math.floor(left/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
-    if(out)out.textContent=d+'d '+pad(h)+'h '+pad(m)+'m '+pad(s%60)+'s';
+    if(out)out.textContent=pad(d)+'d '+pad(h)+'h '+pad(m)+'m '+pad(s%60)+'s';
   };
   tick();timer=setInterval(tick,1000);
   const close=promo.querySelector('.fx-promo-close');

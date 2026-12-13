@@ -52,7 +52,7 @@ var HELP_MODULES = [
       { title: "Choosing the right plan", steps: [
         "Compare plans on the Pricing section of the homepage — each shows its monthly AI conversation allowance.",
         "The Free plan is a good way to test your chatbot before going live, but it doesn't include website installation.",
-        "Essential, Grow and Enterprise all include website installation, with increasing conversation allowances and lead tools.",
+        "Starter, Essential, Grow and Enterprise all include website installation, with increasing conversation allowances and lead tools.",
         "You can change plans at any time from My profile → Subscription."
       ]},
       { title: "Creating your first chatbot", steps: [
@@ -257,7 +257,7 @@ var HELP_MODULES = [
         "Review leads regularly to understand what visitors are asking for most."
       ]},
       { title: "Exporting leads to CSV", steps: [
-        "This feature is available on the Grow and Enterprise plans.",
+        "This feature is available on the Essential, Grow and Enterprise plans.",
         "Open your leads list and choose to export.",
         "The CSV file includes each lead's details and their original enquiry.",
         "Import it into your usual spreadsheet or CRM tool for further follow-up."
@@ -282,7 +282,7 @@ var HELP_MODULES = [
       ]},
       { title: "Using the testing plan feature", steps: [
         "During testing, you can apply any plan to your account from My profile → Subscription without being charged.",
-        "This lets you try Essential, Grow or Enterprise features before committing.",
+        "This lets you try Starter, Essential, Grow or Enterprise features before committing.",
         "Your selection applies immediately and can be changed as often as you like.",
         "This is a temporary testing feature and may not always be available."
       ]},
@@ -999,10 +999,10 @@ var FISE_WHATS_NEW = [
 ];
 var PLAN_CONVERSATION_LIMITS = Object.freeze({
   free: 50,
-  starter: 50,
-  essential: 250,
-  grow: 1e3,
-  growth: 1e3,
+  starter: 250,
+  essential: 1e3,
+  grow: 5e3,
+  growth: 5e3,
   enterprise: 5e3
 });
 var CONVERSATION_MESSAGE_GROUP_SIZE = 5;
@@ -1013,7 +1013,7 @@ function monthStartIso() {
 __name(monthStartIso, "monthStartIso");
 function normalizedPlanCode(value) {
   const plan = String(value || "free").trim().toLowerCase();
-  return plan === "starter" || plan === "none" ? "free" : plan;
+  return plan === "none" ? "free" : plan;
 }
 __name(normalizedPlanCode, "normalizedPlanCode");
 function planConversationLimit(value) {
@@ -1119,7 +1119,7 @@ var ChatModule = (() => {
            COALESCE(cds.system_prompt_append,'') AS system_prompt_append,
            COALESCE(cds.widget_css,'') AS widget_css,
            COALESCE(cds.functions_json,'[]') AS functions_json,
-           COALESCE(tpo.plan_code,s.plan_code,'starter') AS plan_code,
+           COALESCE(tpo.plan_code,NULLIF(s.plan_code,'starter'),'free') AS plan_code,
            CASE WHEN tpo.user_id IS NOT NULL THEN 'active' ELSE COALESCE(s.status,'inactive') END AS subscription_status
     FROM chatbots c
     LEFT JOIN chatbot_settings cs ON cs.chatbot_id=c.id
@@ -1142,7 +1142,7 @@ var ChatModule = (() => {
   }
   __name(authorizeBrowser, "authorizeBrowser");
   function growthAccess(bot) {
-    return TESTING_LEAD_CAPTURE || ["active", "trialing"].includes(String(bot.subscription_status || "").toLowerCase()) && ["grow", "growth", "pro", "professional", "business", "enterprise"].includes(String(bot.plan_code || "").toLowerCase());
+    return TESTING_LEAD_CAPTURE || ["active", "trialing"].includes(String(bot.subscription_status || "").toLowerCase()) && ["essential", "grow", "growth", "pro", "professional", "business", "enterprise"].includes(String(bot.plan_code || "").toLowerCase());
   }
   __name(growthAccess, "growthAccess");
   async function sha256(value) {
@@ -3270,6 +3270,7 @@ var WebsiteModule = (() => {
     custom_name: "Custom",
     custom_price: "Tailored",
     custom_text: "Multiple assistants|Custom integrations|Assisted setup|Business support",
+    checkout_starter_url: "",
     checkout_essential_url: "",
     checkout_grow_url: "",
     checkout_enterprise_url: "",
@@ -4960,7 +4961,7 @@ var WebsiteModule = (() => {
           <div class="profile-subscription-stack">
             <div class="profile-subscription-summary"><div><small>Current plan</small><strong id="profile-plan">—</strong></div><strong class="subscription-status none" id="profile-subscription-status">None</strong></div>
             <div class="profile-detail-grid compact"><div class="profile-detail"><small>Billing provider</small><strong id="profile-provider">—</strong></div><div class="profile-detail"><small>Chatbot workspace</small><strong><a href="/dashboard">Open dashboard ↗</a></strong></div></div>
-            <div class="profile-testing-plan"><div class="profile-testing-title"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 3.8 8.7 9 10 5.2-1.3 9-5 9-10V6l-9-4Z"/><path d="M9 12l2 2 4-4"/></svg></span><div><strong>Testing plan access</strong><small>During testing, plan fees apply without payment.</small></div></div><form class="profile-plan-form" id="profile-plan-form"><label for="profile-plan-select">Choose a plan<select id="profile-plan-select" name="plan"><option value="free">Free</option><option value="essential">Essential</option><option value="grow">Grow</option><option value="enterprise">Enterprise</option></select></label><button class="profile-plan-button" id="profile-plan-save" type="submit">Apply plan</button></form><p class="profile-plan-message" id="profile-plan-message" role="status" aria-live="polite"></p></div>
+            <div class="profile-testing-plan"><div class="profile-testing-title"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 3.8 8.7 9 10 5.2-1.3 9-5 9-10V6l-9-4Z"/><path d="M9 12l2 2 4-4"/></svg></span><div><strong>Testing plan access</strong><small>During testing, plan fees apply without payment.</small></div></div><form class="profile-plan-form" id="profile-plan-form"><label for="profile-plan-select">Choose a plan<select id="profile-plan-select" name="plan"><option value="free">Free</option><option value="starter">Starter</option><option value="essential">Essential</option><option value="grow">Grow</option><option value="enterprise">Enterprise</option></select></label><button class="profile-plan-button" id="profile-plan-save" type="submit">Apply plan</button></form><p class="profile-plan-message" id="profile-plan-message" role="status" aria-live="polite"></p></div>
             <div class="profile-plan-summary-card"><div class="profile-plan-summary-head"><strong>Plan summary</strong><span id="profile-plan-summary-line">—</span></div><div class="profile-plan-summary-grid"><div><small>Current plan</small><strong id="profile-plan-summary">—</strong></div><div><small>Billing state</small><strong id="profile-billing-state-summary">—</strong></div><div><small>When applied</small><span>Your selection updates without triggering payment.</span></div></div></div>
           </div>
         </section>
@@ -5487,7 +5488,7 @@ var WebsiteModule = (() => {
     return String.raw`(()=>{const main=document.querySelector('main');if(!main||!main.querySelector('.reference-hero'))return;const headline=main.querySelector('.reference-hero h1');if(headline)headline.innerHTML='<span class="hero-line"><span class="hero-stat">82% of visitors</span> lose interest</span><span class="hero-line">due to unanswered questions</span>';main.querySelector('.hero-trust span:last-child')?.remove();['.features-section','.customer-stories','.demo-section','.pricing-section','.steps-section','.closing-section'].forEach(selector=>{const section=main.querySelector(selector);if(section)main.appendChild(section)})})();`;
   }
   __name(requestedJavascript, "requestedJavascript");
-  const FX_ASSET_VERSION = "20261126-fx13";
+  const FX_ASSET_VERSION = "20261213-fx14";
   const FX_SITE_NAME = "Fise AI";
   function fxText(c, key) {
     const value = String(c && c[key] != null ? c[key] : "").trim() || String(WEBSITE_DEFAULTS[key] || "");
@@ -5519,14 +5520,20 @@ var WebsiteModule = (() => {
     return html2`<meta name="description" content="${escapeWebsiteHtml(description)}"><link rel="canonical" href="${escapeWebsiteHtml(canonical)}"><meta name="theme-color" content="#FAFAFA"><meta name="color-scheme" content="light">${noindex ? '<meta name="robots" content="noindex,nofollow">' : ""}<meta property="og:type" content="website"><meta property="og:site_name" content="${FX_SITE_NAME}"><meta property="og:title" content="${escapeWebsiteHtml(title)}"><meta property="og:description" content="${escapeWebsiteHtml(description)}"><meta property="og:url" content="${escapeWebsiteHtml(canonical)}"><meta property="og:image" content="${escapeWebsiteHtml(image)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeWebsiteHtml(title)}"><meta name="twitter:description" content="${escapeWebsiteHtml(description)}"><link rel="icon" href="/favicon.png" type="image/png" sizes="256x256"><link rel="apple-touch-icon" href="/apple-touch-icon.png">${jsonLd}`;
   }
   __name(fxSeoHead, "fxSeoHead");
-  const FX_PROMO_END = "2026-12-31T23:59:00+02:00";
+  const FX_PROMO_END = "2027-01-31T23:59:00Z";
+  function fxPromoCountdown(now = Date.now()) {
+    const left = Math.max(0, Date.parse(FX_PROMO_END) - now);
+    const t = Math.floor(left / 1e3), pad = (n) => String(n).padStart(2, "0");
+    return `${pad(Math.floor(t / 86400))}d ${pad(Math.floor(t % 86400 / 3600))}h ${pad(Math.floor(t % 3600 / 60))}m ${pad(t % 60)}s`;
+  }
+  __name(fxPromoCountdown, "fxPromoCountdown");
   function fxPromoActive() {
     return Date.now() < Date.parse(FX_PROMO_END);
   }
   __name(fxPromoActive, "fxPromoActive");
   function fxPromoBar() {
     if (!fxPromoActive()) return "";
-    return html2`<div class="fx-promo" id="fx-promo" role="region" aria-label="Limited-time offer" data-end="${FX_PROMO_END}"><div class="fx-promo-inner"><span class="fx-promo-tag">Limited offer</span><p><strong>33% off</strong> all paid plans<span class="fx-promo-ends"> · ends 31 December, 11:59pm</span></p><span class="fx-promo-count" data-count aria-hidden="true"></span><a class="fx-promo-cta" href="/#pricing">Claim 33% off ${FX_ARROW}</a></div><button class="fx-promo-close" type="button" aria-label="Dismiss offer"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>`;
+    return html2`<div class="fx-promo" id="fx-promo" role="region" aria-label="Limited-time offer" data-end="${FX_PROMO_END}"><div class="fx-promo-inner"><span class="fx-promo-tag">Limited offer</span><p><strong>60% off</strong> Starter<span class="fx-promo-ends"> · ends 31 January, 11:59pm UTC</span></p><span class="fx-promo-count" data-promo-count aria-hidden="true">${fxPromoCountdown()}</span><a class="fx-promo-cta" href="/#pricing">Claim 60% off ${FX_ARROW}</a></div><button class="fx-promo-close" type="button" aria-label="Dismiss offer"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div><script data-promo-dismissed>try{if(sessionStorage.getItem("fx-promo-closed")==="1")document.getElementById("fx-promo").remove()}catch(e){}</script>`;
   }
   __name(fxPromoBar, "fxPromoBar");
   function referenceHeader(c = {}) {
@@ -5555,15 +5562,15 @@ var WebsiteModule = (() => {
     ["What does Fise learn from?", "Your website (up to 100 pages per assistant) plus any files and FAQs you add. You stay in control of what it knows and can re-scan whenever your site changes."],
     ["How do I put it on my website?", "Copy one script tag from your dashboard and paste it before the closing body tag. It works on WordPress, Wix, Shopify, Squarespace and custom-built sites."],
     ["Can I try it before paying?", "Yes. The Free plan includes 50 conversations a month and the full dashboard, so you can build and test your assistant. Website installation starts on Starter."],
-    ["Where do captured leads go?", "Leads appear in your dashboard with the visitor’s question attached. On Grow and Enterprise you can also export them to Excel or Google Sheets and receive them by email."],
+    ["Where do captured leads go?", "Leads appear in your dashboard with the visitor’s question attached. On Essential, Grow and Enterprise you can also export them to Excel or Google Sheets and receive them by email."],
     ["Can it match my brand?", "Choose the assistant’s name, colours, greeting, tone and suggested questions. You can preview every change live before it reaches your website."],
     ["How is my data handled?", "Your content is stored privately for your assistant only. Our Privacy Policy explains exactly how information is processed and retained."]
   ];
   const FX_PLANS = [
     { key: "free", name: "Free", prices: { ZAR: 0, USD: 0, EUR: 0, GBP: 0 }, items: [["50 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", false]] },
-    { key: "starter", name: "Starter", prices: { ZAR: 299, USD: 19.99, EUR: 19.99, GBP: 19.99 }, was: { ZAR: 799, USD: 49, EUR: 49, GBP: 49 }, items: [["50 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true]] },
-    { key: "essential", name: "Essential", prices: { ZAR: 1499, USD: 99, EUR: 99, GBP: 99 }, items: [["250 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true]] },
-    { key: "grow", name: "Grow", prices: { ZAR: 4999, USD: 299, EUR: 299, GBP: 299 }, items: [["1,000 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true]] },
+    { key: "starter", name: "Starter", prices: { ZAR: 299, USD: 19.99, EUR: 19.99, GBP: 19.99 }, was: { ZAR: 799, USD: 49, EUR: 49, GBP: 49 }, items: [["250 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true]] },
+    { key: "essential", name: "Essential", prices: { ZAR: 1499, USD: 99, EUR: 99, GBP: 99 }, items: [["1,000 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true]] },
+    { key: "grow", name: "Grow", prices: { ZAR: 4999, USD: 299, EUR: 299, GBP: 299 }, items: [["5,000 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true]] },
     { key: "enterprise", name: "Enterprise", prices: { ZAR: 19999, USD: 999, EUR: 999, GBP: 999 }, items: [["5,000 AI conversations / month", true], ["Pay as you go beyond 5,000", true], ["Customisable dashboard", true], ["Website installation", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true]] }
   ];
   const FX_CURRENCIES = {
@@ -6169,6 +6176,7 @@ var StudioModule = (() => {
         "custom_name",
         "custom_price",
         "custom_text",
+        "checkout_starter_url",
         "checkout_essential_url",
         "checkout_grow_url",
         "checkout_enterprise_url"
@@ -8011,7 +8019,7 @@ function profileAppPage(data, tab, notice = "") {
   const row = (label, value) => `<div class="pf-row"><small>${label}</small><strong>${value}</strong></div>`;
   let content = "";
   if (tab === "subscription") {
-    const options = ["free", "essential", "grow", "enterprise"].map((code) => `<option value="${code}"${(planCode || "free") === code ? " selected" : ""}>${titleCase(code)}</option>`).join("");
+    const options = ["free", "starter", "essential", "grow", "enterprise"].map((code) => `<option value="${code}"${(planCode || "free") === code ? " selected" : ""}>${titleCase(code)}</option>`).join("");
     content = `<div class="pf-grid">
       <section class="app-card pf-card"><div class="app-card-head"><h2>Current plan</h2>${profileStatusPill(displayStatus)}</div>
         <p class="pf-plan" id="pf-plan">${escapeHtml(planLabel)}</p>
@@ -8976,7 +8984,7 @@ async function createEmailSession(email, env, destination = "/dashboard") {
         "INSERT INTO users (id,email,status,created_at,updated_at) VALUES (?,?,'active',?,?)"
       ).bind(userId, email, nowIso, nowIso),
       env.DB.prepare(
-        "INSERT INTO subscriptions (id,user_id,provider,plan_code,status,created_at,updated_at) VALUES (?,?,'manual','starter','active',?,?)"
+        "INSERT INTO subscriptions (id,user_id,provider,plan_code,status,created_at,updated_at) VALUES (?,?,'manual','free','active',?,?)"
       ).bind(crypto.randomUUID(), userId, nowIso, nowIso)
     ]);
     user = { id: userId, email };
@@ -9496,7 +9504,7 @@ async function changeTestingPlan(request, env) {
   if (!user) return json({ error: "Sign in again" }, 401);
   const body = await request.json().catch(() => ({}));
   const plan = String(body.plan || "").trim().toLowerCase();
-  const allowedPlans = /* @__PURE__ */ new Set(["free", "essential", "grow", "enterprise"]);
+  const allowedPlans = /* @__PURE__ */ new Set(["free", "starter", "essential", "grow", "enterprise"]);
   if (!allowedPlans.has(plan))
     return json({ error: "Choose a valid testing plan" }, 400);
   try {
@@ -9565,7 +9573,7 @@ async function accountProfileData(env, user) {
   // that previously made the profile page (and its plan dropdown) silently
   // fall back to "Free" on every reload even though the override was saved.
   const subscription = testingPlan || billingSubscription ? {
-    plan_code: testingPlan?.plan_code || billingSubscription?.plan_code || null,
+    plan_code: testingPlan?.plan_code || (billingSubscription?.plan_code === "starter" ? "free" : billingSubscription?.plan_code) || null,
     status: testingPlan ? "active" : billingSubscription?.status || null,
     provider: billingSubscription?.provider || null,
     created_at: billingSubscription?.created_at || null,
@@ -9646,7 +9654,7 @@ async function showDashboard(request, env) {
         COALESCE(cs.answer_length,'short') AS answer_length,COALESCE(cs.formality,'professional') AS formality,
         COALESCE(cs.popular_questions_json,'[]') AS popular_questions_json,COALESCE(cs.default_size,'large') AS default_size,
         COALESCE(cs.allow_files,1) AS allow_files,COALESCE(cs.allow_voice,1) AS allow_voice,COALESCE(cs.ui_settings_json,'{}') AS ui_settings_json,
-        CASE WHEN tpo.user_id IS NOT NULL THEN tpo.plan_code WHEN s.status IN ('active','trialing') THEN COALESCE(s.plan_code,'starter') ELSE 'starter' END AS plan_code,
+        CASE WHEN tpo.user_id IS NOT NULL THEN tpo.plan_code WHEN s.status IN ('active','trialing') THEN COALESCE(NULLIF(s.plan_code,'starter'),'free') ELSE 'free' END AS plan_code,
         (SELECT CAST(COUNT(*) / ${CONVERSATION_MESSAGE_GROUP_SIZE} AS INTEGER)
          FROM messages m JOIN conversations mc ON mc.id=m.conversation_id
          WHERE mc.chatbot_id=c.id AND m.created_at>=?) AS conversations_used,
@@ -9660,7 +9668,7 @@ async function showDashboard(request, env) {
   } catch (error) {
     console.error("Dashboard detail query failed; using safe fallback", error);
     try {
-      result = await env.DB.prepare(`SELECT c.id,c.name,c.business_name,c.website_url,c.status,c.public_key,c.vector_store_id,c.model,c.primary_colour,c.greeting,c.instructions,c.allowed_domains_json,COALESCE(cs.answer_length,'short') AS answer_length,COALESCE(cs.formality,'professional') AS formality,COALESCE(cs.popular_questions_json,'[]') AS popular_questions_json,COALESCE(cs.default_size,'large') AS default_size,COALESCE(cs.allow_files,1) AS allow_files,COALESCE(cs.allow_voice,1) AS allow_voice,COALESCE(cs.ui_settings_json,'{}') AS ui_settings_json,CASE WHEN tpo.user_id IS NOT NULL THEN tpo.plan_code WHEN s.status IN ('active','trialing') THEN COALESCE(s.plan_code,'starter') ELSE 'starter' END AS plan_code,0 AS conversations_used,0 AS lead_count,NULL AS scan_status,NULL AS pages_found,NULL AS pages_processed,NULL AS scan_error FROM chatbots c LEFT JOIN chatbot_settings cs ON cs.chatbot_id=c.id LEFT JOIN subscriptions s ON s.id=(SELECT s2.id FROM subscriptions s2 WHERE s2.user_id=c.user_id ORDER BY s2.updated_at DESC,s2.id DESC LIMIT 1) LEFT JOIN testing_plan_overrides tpo ON tpo.user_id=c.user_id WHERE c.user_id=? ORDER BY c.created_at DESC`).bind(user.id).all();
+      result = await env.DB.prepare(`SELECT c.id,c.name,c.business_name,c.website_url,c.status,c.public_key,c.vector_store_id,c.model,c.primary_colour,c.greeting,c.instructions,c.allowed_domains_json,COALESCE(cs.answer_length,'short') AS answer_length,COALESCE(cs.formality,'professional') AS formality,COALESCE(cs.popular_questions_json,'[]') AS popular_questions_json,COALESCE(cs.default_size,'large') AS default_size,COALESCE(cs.allow_files,1) AS allow_files,COALESCE(cs.allow_voice,1) AS allow_voice,COALESCE(cs.ui_settings_json,'{}') AS ui_settings_json,CASE WHEN tpo.user_id IS NOT NULL THEN tpo.plan_code WHEN s.status IN ('active','trialing') THEN COALESCE(NULLIF(s.plan_code,'starter'),'free') ELSE 'free' END AS plan_code,0 AS conversations_used,0 AS lead_count,NULL AS scan_status,NULL AS pages_found,NULL AS pages_processed,NULL AS scan_error FROM chatbots c LEFT JOIN chatbot_settings cs ON cs.chatbot_id=c.id LEFT JOIN subscriptions s ON s.id=(SELECT s2.id FROM subscriptions s2 WHERE s2.user_id=c.user_id ORDER BY s2.updated_at DESC,s2.id DESC LIMIT 1) LEFT JOIN testing_plan_overrides tpo ON tpo.user_id=c.user_id WHERE c.user_id=? ORDER BY c.created_at DESC`).bind(user.id).all();
     } catch (fallbackError) {
       console.error("Dashboard fallback query also failed; showing an empty dashboard", fallbackError);
       result = { results: [] };
@@ -9967,7 +9975,7 @@ async function scanStatus(request, env) {
 }
 __name(scanStatus, "scanStatus");
 function planHasLeadCapture(bot) {
-  return ["active", "trialing"].includes(String(bot.subscription_status || "").toLowerCase()) && ["grow", "growth", "pro", "professional", "business", "enterprise"].includes(String(bot.plan_code || "").toLowerCase());
+  return ["active", "trialing"].includes(String(bot.subscription_status || "").toLowerCase()) && ["essential", "grow", "growth", "pro", "professional", "business", "enterprise"].includes(String(bot.plan_code || "").toLowerCase());
 }
 __name(planHasLeadCapture, "planHasLeadCapture");
 async function ownedChatbot(env, userId, chatbotId) {
@@ -9990,7 +9998,7 @@ async function ownedChatbot(env, userId, chatbotId) {
       COALESCE(cs.lead_destination_email,'') AS lead_destination_email,
       COALESCE(cs.google_sheets_webhook,'') AS google_sheets_webhook,
       COALESCE(cs.ui_settings_json,'{}') AS ui_settings_json,
-      COALESCE(tpo.plan_code,s.plan_code,'starter') AS plan_code,
+      COALESCE(tpo.plan_code,NULLIF(s.plan_code,'starter'),'free') AS plan_code,
       CASE WHEN tpo.user_id IS NOT NULL THEN 'active' ELSE COALESCE(s.status,'inactive') END AS subscription_status
     FROM chatbots c
     LEFT JOIN chatbot_settings cs ON cs.chatbot_id=c.id
@@ -10170,7 +10178,7 @@ function settingsPage(user, bot, origin, message = "", isError = false, suggeste
                           The lead remains stored in Fise even if email or
                           Google Sheets is temporarily unavailable.
                         </p>` : html`<div class="locked">
-                        <strong>Available on the Growth plan.</strong
+                        <strong>Available on the Essential plan and higher.</strong
                         ><br />Starter chatbots can answer questions and use
                         files, voice and emojis. Lead capture and automatic lead
                         delivery remain locked.
@@ -10531,7 +10539,7 @@ async function finishChatbotSetup(request, env, chatbotId) {
   const normalUi = uiSettings(bot.ui_settings_json);
   const nextUi = { ...storedUi, ...normalUi, widget_version: form.get("widget_version") != null ? String(form.get("widget_version")) === "1" ? "1" : "2" : normalUi.widget_version, allow_emoji: form.get("allow_emoji") === "1", onboarding_complete: true };
   const now = new Date().toISOString();
-  const planIsGrowthTier = ["active", "trialing"].includes(String(bot.subscription_status || "").toLowerCase()) && ["grow", "growth", "pro", "professional", "business", "enterprise"].includes(String(bot.plan_code || "").toLowerCase());
+  const planIsGrowthTier = ["active", "trialing"].includes(String(bot.subscription_status || "").toLowerCase()) && ["essential", "grow", "growth", "pro", "professional", "business", "enterprise"].includes(String(bot.plan_code || "").toLowerCase());
   const leadCaptureDefault = Number(bot.lead_capture_enabled) ? 1 : planIsGrowthTier ? 1 : 0;
   await env.DB.batch([
     env.DB.prepare("UPDATE chatbots SET primary_colour=?,greeting=?,instructions=?,updated_at=? WHERE id=? AND user_id=?").bind(colour, greeting, instructions, now, chatbotId, user.id),
@@ -10754,14 +10762,14 @@ function leadsLockedPage(bot) {
     html`<!--preview-key:${encodeURIComponent(bot.public_key || "")}--> <main class="wrap">
       <div class="dashboard-head">
         <div>
-          <div class="eyebrow">Grow plan and higher</div>
+          <div class="eyebrow">Essential plan and higher</div>
           <h1>${escapeHtml(bot.name)} leads</h1>
-          <p class="muted">Lead collection is available on the Grow plan and higher.</p>
+          <p class="muted">Lead collection is available on the Essential plan and higher.</p>
         </div>
         <a class="btn ghost" href="/dashboard">Back to dashboard</a>
       </div>
       <section class="card">
-        <div class="locked"><strong>Upgrade to collect leads.</strong><br />Your chatbot can still answer questions. Upgrade to the Grow plan to capture visitor contact details, view them here and export them.</div>
+        <div class="locked"><strong>Upgrade to collect leads.</strong><br />Your chatbot can still answer questions. Upgrade to the Essential plan to capture visitor contact details, view them here and export them.</div>
         <div class="top-actions"><a class="btn" href="/profile?tab=subscription">View plans</a></div>
       </section>
     </main>`
@@ -10792,7 +10800,7 @@ async function downloadLeads(request, env, chatbotId, format = "csv") {
   if (!user) return redirect("/login");
   const bot = await ownedChatbot(env, user.id, chatbotId);
   if (!bot) return json({ error: "Chatbot not found" }, 404);
-  if (!planHasLeadCapture(bot)) return json({ error: "Lead collection is available on the Grow plan and higher." }, 403);
+  if (!planHasLeadCapture(bot)) return json({ error: "Lead collection is available on the Essential plan and higher." }, 403);
   const result = await env.DB.prepare(
     "SELECT phone,email,name,business_name,enquiry,created_at FROM leads WHERE chatbot_id=? ORDER BY created_at DESC"
   ).bind(chatbotId).all();
@@ -10893,11 +10901,11 @@ async function createChatbot(request, env) {
         dashboardReturnUrl(request, { error: "This testing version currently allows one chatbot per account." })
       );
   }
-  let userPlanCode = "starter";
+  let userPlanCode = "free";
   try {
     const planRow = await env.DB.prepare(
       `
-      SELECT CASE WHEN tpo.user_id IS NOT NULL THEN tpo.plan_code WHEN s.status IN ('active','trialing') THEN COALESCE(s.plan_code,'starter') ELSE 'starter' END AS plan_code
+      SELECT CASE WHEN tpo.user_id IS NOT NULL THEN tpo.plan_code WHEN s.status IN ('active','trialing') THEN COALESCE(NULLIF(s.plan_code,'starter'),'free') ELSE 'free' END AS plan_code
       FROM (SELECT ? AS user_id) u
       LEFT JOIN subscriptions s ON s.id=(SELECT s2.id FROM subscriptions s2 WHERE s2.user_id=u.user_id ORDER BY s2.updated_at DESC,s2.id DESC LIMIT 1)
       LEFT JOIN testing_plan_overrides tpo ON tpo.user_id=u.user_id
@@ -10907,7 +10915,7 @@ async function createChatbot(request, env) {
   } catch (error) {
     console.error("Plan lookup failed for new chatbot lead-capture default; defaulting to off", error);
   }
-  const leadCaptureDefault = ["grow", "growth", "pro", "professional", "business", "enterprise"].includes(userPlanCode) ? 1 : 0;
+  const leadCaptureDefault = ["essential", "grow", "growth", "pro", "professional", "business", "enterprise"].includes(userPlanCode) ? 1 : 0;
   const form = await request.formData();
   const businessName = String(form.get("business_name") || "").trim().slice(0, 100);
   const name = String(form.get("name") || "").trim().slice(0, 80);

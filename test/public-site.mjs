@@ -99,9 +99,11 @@ test('pricing shows five plans in the visitor\'s regional currency', async () =>
   const [free, starter] = za.cards;
   assert.match(free.html, /is-off/, 'Free has no website installation');
   assert.doesNotMatch(starter.html, /is-off/, 'Starter has every Free feature plus installation');
-  assert.match(starter.html, /50 AI conversations/);
-  assert.match(za.cards[2].html, /250 AI conversations/);
-  assert.match(za.cards[3].html, /1,000 AI conversations/);
+  // Tiers moved down one: Starter has the old Essential allowance, Essential the old Grow one, and so on.
+  assert.match(free.html, />50 AI conversations/);
+  assert.match(starter.html, /250 AI conversations/);
+  assert.match(za.cards[2].html, /1,000 AI conversations[\s\S]*Export leads/);
+  assert.match(za.cards[3].html, /5,000 AI conversations[\s\S]*Export leads/);
   assert.match(za.cards[4].html, /5,000 AI conversations[\s\S]*Pay as you go/);
 });
 
@@ -124,8 +126,15 @@ test('homepage renders every redesigned section with accessible controls', async
   assert.equal(/data-carousel/.test(html), /Helping businesses answer every visitor/.test(html), 'logo strip and testimonials show or hide together');
   assert.match(html, /aria-controls="fx-mobile-menu"/);
   assert.doesNotMatch(html, /Why choose Fise AI/, 'the why-choose section is gone');
-  if (Date.now() < Date.parse('2026-12-31T23:59:00+02:00')) assert.match(html, /<div class="fx-promo" id="fx-promo"/, 'promo bar above the header');
-  else assert.doesNotMatch(html, /fx-promo/, 'promo bar disappears after the offer ends');
+  if (Date.now() < Date.parse('2027-01-31T23:59:00Z')) {
+    assert.match(html, /<div class="fx-promo" id="fx-promo"/, 'promo bar above the header');
+    assert.match(html, /data-end="2027-01-31T23:59:00Z"/, 'offer ends 31 January, 11:59pm UTC');
+    assert.match(html, /<strong>60% off<\/strong> Starter/);
+    assert.doesNotMatch(html, /33% off/);
+    // The stats count-up animates every [data-count]; the promo countdown must not be one of them,
+    // or it is reset to "0" and twitches on load.
+    assert.match(html, /<span class="fx-promo-count" data-promo-count aria-hidden="true">\d{2}d \d{2}h \d{2}m \d{2}s<\/span>/);
+  } else assert.doesNotMatch(html, /fx-promo/, 'promo bar disappears after the offer ends');
   assert.match(html, /data-controls/, 'install videos have custom controls');
   assert.match(html, /data-account-panel="register"[\s\S]*Continue with Email/, 'the pop-up uses the new Continue-with design');
   assert.doesNotMatch(html, /Access Fise AI/, 'the old pop-up heading is gone');
