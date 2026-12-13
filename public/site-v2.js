@@ -72,12 +72,41 @@ $$('[data-carousel]').forEach((car)=>{
 });
 
 /* pricing toggle */
-const toggle=doc.querySelector('[data-billing]');
-if(toggle){
-  const buttons=$$('button',toggle);
-  const apply=(mode)=>{buttons.forEach((b)=>b.setAttribute('aria-checked',String(b.dataset.mode===mode)));$$('[data-monthly]').forEach((el)=>{el.textContent=mode==='annual'?el.dataset.annual:el.dataset.monthly});$$('[data-note-monthly]').forEach((el)=>{el.textContent=mode==='annual'?el.dataset.noteAnnual:el.dataset.noteMonthly});$$('[data-plan-link]').forEach((a)=>{try{const u=new URL(a.href,location.href);if(u.origin===location.origin&&u.pathname==='/checkout'){u.searchParams.set('billing',mode);a.href=u.pathname+u.search}}catch{}})};
-  buttons.forEach((b)=>b.addEventListener('click',()=>apply(b.dataset.mode)));
-  toggle.addEventListener('keydown',(e)=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const cur=buttons.findIndex((b)=>b.getAttribute('aria-checked')==='true');const next=buttons[(cur+1)%buttons.length];next.focus();apply(next.dataset.mode)}});
+const plansWrap=doc.querySelector('[data-plans-carousel]');
+if(plansWrap){
+  const track=plansWrap.querySelector('.fx-plans'),cards=$$('.fx-plan',plansWrap);
+  const mq=window.matchMedia('(max-width:760px)');
+  let start=0,x0=null;
+  const perView=()=>mq.matches?1:3;
+  const maxStart=()=>Math.max(0,cards.length-perView());
+  const render=()=>{
+    const n=perView();start=Math.min(Math.max(start,0),maxStart());
+    plansWrap.style.setProperty('--fx-start',String(start));
+    cards.forEach((card,i)=>{
+      card.classList.remove('is-peek-left','is-peek-right','is-away');
+      const peek=i===start-1?'left':i===start+n?'right':'';
+      const off=i<start||i>=start+n;
+      if(peek)card.classList.add('is-peek-'+peek);else if(off)card.classList.add('is-away');
+      if(peek){card.setAttribute('tabindex','0');card.setAttribute('role','button');card.setAttribute('aria-label',card.dataset.plan+' plan, show it');card.removeAttribute('aria-hidden')}
+      else{card.removeAttribute('tabindex');card.removeAttribute('role');card.removeAttribute('aria-label');if(off)card.setAttribute('aria-hidden','true');else card.removeAttribute('aria-hidden')}
+      $$('a,button',card).forEach((el)=>{if(off||peek)el.setAttribute('tabindex','-1');else el.removeAttribute('tabindex')});
+    });
+  };
+  const go=(next)=>{start=next;render()};
+  cards.forEach((card,i)=>{
+    card.addEventListener('click',(e)=>{
+      if(card.classList.contains('is-peek-left')){e.preventDefault();go(start-1)}
+      else if(card.classList.contains('is-peek-right')){e.preventDefault();go(start+1)}
+    });
+    card.addEventListener('keydown',(e)=>{
+      if((e.key==='Enter'||e.key===' ')&&e.target===card){if(card.classList.contains('is-peek-left')){e.preventDefault();go(start-1)}else if(card.classList.contains('is-peek-right')){e.preventDefault();go(start+1)}}
+    });
+  });
+  plansWrap.addEventListener('touchstart',(e)=>{x0=e.touches[0].clientX},{passive:true});
+  plansWrap.addEventListener('touchend',(e)=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>50)go(start+(dx<0?1:-1));x0=null});
+  const onMq=()=>render();
+  if(mq.addEventListener)mq.addEventListener('change',onMq);else if(mq.addListener)mq.addListener(onMq);
+  render();
 }
 
 /* FAQ: animate native details, one open at a time */

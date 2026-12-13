@@ -5554,23 +5554,41 @@ var WebsiteModule = (() => {
   const FX_FAQ = [
     ["What does Fise learn from?", "Your website (up to 100 pages per assistant) plus any files and FAQs you add. You stay in control of what it knows and can re-scan whenever your site changes."],
     ["How do I put it on my website?", "Copy one script tag from your dashboard and paste it before the closing body tag. It works on WordPress, Wix, Shopify, Squarespace and custom-built sites."],
-    ["Can I try it before paying?", "Yes. The Free plan includes 50 conversations a month and the full dashboard, so you can build and test your assistant. Website installation starts on Essential."],
+    ["Can I try it before paying?", "Yes. The Free plan includes 50 conversations a month and the full dashboard, so you can build and test your assistant. Website installation starts on Starter."],
     ["Where do captured leads go?", "Leads appear in your dashboard with the visitor’s question attached. On Grow and Enterprise you can also export them to Excel or Google Sheets and receive them by email."],
     ["Can it match my brand?", "Choose the assistant’s name, colours, greeting, tone and suggested questions. You can preview every change live before it reaches your website."],
     ["How is my data handled?", "Your content is stored privately for your assistant only. Our Privacy Policy explains exactly how information is processed and retained."]
   ];
   const FX_PLANS = [
-    { key: "free", name: "Free", blurb: "Try Fise and tune your assistant.", monthly: 0, items: [["50 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", false]] },
-    { key: "essential", name: "Essential", blurb: "For small sites getting started.", base: 750, monthly: 500, items: [["250 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true]] },
-    { key: "grow", name: "Grow", blurb: "For businesses that run on leads.", base: 3e3, monthly: 2e3, featured: true, items: [["1,000 AI conversations / month", true], ["Website installation", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true]] },
-    { key: "enterprise", name: "Enterprise", blurb: "High-volume and multi-site teams.", base: 7500, monthly: 5e3, items: [["5,000 AI conversations / month", true], ["Website installation", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true]] }
+    { key: "free", name: "Free", prices: { ZAR: 0, USD: 0, EUR: 0, GBP: 0 }, items: [["50 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", false]] },
+    { key: "starter", name: "Starter", prices: { ZAR: 299, USD: 19.99, EUR: 19.99, GBP: 19.99 }, was: { ZAR: 799, USD: 49, EUR: 49, GBP: 49 }, items: [["50 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true]] },
+    { key: "essential", name: "Essential", prices: { ZAR: 1499, USD: 99, EUR: 99, GBP: 99 }, items: [["250 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true]] },
+    { key: "grow", name: "Grow", prices: { ZAR: 4999, USD: 299, EUR: 299, GBP: 299 }, items: [["1,000 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true]] },
+    { key: "enterprise", name: "Enterprise", prices: { ZAR: 19999, USD: 999, EUR: 999, GBP: 999 }, items: [["5,000 AI conversations / month", true], ["Pay as you go beyond 5,000", true], ["Customisable dashboard", true], ["Website installation", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true]] }
   ];
-  function fxRand(value) {
-    return "R" + Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const FX_CURRENCIES = {
+    ZAR: { symbol: "R", label: "South African rand" },
+    USD: { symbol: "$", label: "US dollars" },
+    EUR: { symbol: "€", label: "euros" },
+    GBP: { symbol: "£", label: "pounds sterling" }
+  };
+  const FX_EURO_COUNTRIES = new Set(["AT", "BE", "BG", "HR", "CY", "EE", "FI", "FR", "DE", "GR", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PT", "SK", "SI", "ES"]);
+  function fxCurrencyForCountry(country) {
+    const code = String(country || "").trim().toUpperCase();
+    if (code === "ZA") return "ZAR";
+    if (code === "GB" || code === "UK") return "GBP";
+    if (FX_EURO_COUNTRIES.has(code)) return "EUR";
+    return "USD";
   }
-  __name(fxRand, "fxRand");
-  function fxPlanPrice(plan) {
-    return fxPromoActive() ? plan.monthly : plan.base || plan.monthly;
+  __name(fxCurrencyForCountry, "fxCurrencyForCountry");
+  function fxMoney(value, currency = "ZAR") {
+    const symbol = (FX_CURRENCIES[currency] || FX_CURRENCIES.USD).symbol;
+    const text = (Number.isInteger(value) ? String(value) : value.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return symbol + text;
+  }
+  __name(fxMoney, "fxMoney");
+  function fxPlanPrice(plan, currency = "ZAR") {
+    return plan.prices[currency] ?? plan.prices.USD;
   }
   __name(fxPlanPrice, "fxPlanPrice");
   function fxHero(c) {
@@ -5647,20 +5665,16 @@ var WebsiteModule = (() => {
     return html2`<section class="fx-stats" aria-label="Fise in numbers"><div class="fx-container"><div class="fx-stats-grid fx-reveal">${stats}</div></div></section>`;
   }
   __name(fxStats, "fxStats");
-  function fxPricing(c) {
+  function fxPricing(c, currency = "USD") {
     const plans = FX_PLANS.map((p) => {
-      const price = fxPlanPrice(p);
-      const monthly = price === 0 ? "R0" : fxRand(price);
-      const annual = price === 0 ? "R0" : fxRand(price * 8 / 12);
-      const showWas = price > 0 && p.base > price;
-      const was = showWas ? html2`<s class="fx-was" data-monthly="${fxRand(p.base)}" data-annual="${fxRand(p.base * 8 / 12)}"><span class="sr-only">Was </span>${fxRand(p.base)}</s>` : "";
-      const noteMonthly = price === 0 ? "Free forever" : "Billed monthly";
-      const noteAnnual = price === 0 ? "Free forever" : `${fxRand(price * 8)} billed yearly`;
-      const href = p.key === "free" ? "/login?mode=signup" : `/checkout?plan=${p.key}`;
+      const price = fxPlanPrice(p, currency);
+      const free = price === 0;
+      const was = p.was ? html2`<s class="fx-was"><span class="sr-only">Was </span>${fxMoney(p.was[currency] ?? p.was.USD, currency)}</s>` : "";
+      const href = free ? "/login?mode=signup" : `/checkout?plan=${p.key}`;
       const items = p.items.map(([label, ok]) => html2`<li class="${ok ? "" : "is-off"}">${ok ? FX_CHECK : FX_CROSS}<span>${label}${ok ? "" : '<span class="sr-only"> (not included)</span>'}</span></li>`).join("");
-      return html2`<article class="fx-plan fx-reveal${p.featured ? " is-featured" : ""}" aria-label="${p.name} plan"><div class="fx-plan-top"><h3>${p.name}</h3>${p.featured ? '<span class="fx-badge">Recommended</span>' : ""}</div><p class="fx-plan-blurb">${p.blurb}</p><p class="fx-price">${was}<strong data-monthly="${monthly}" data-annual="${annual}">${monthly}</strong><span>/month</span></p><p class="fx-price-note" data-note-monthly="${noteMonthly}" data-note-annual="${noteAnnual}">${noteMonthly}</p><a class="fx-btn fx-btn-primary" href="${href}" data-plan-link>${p.monthly === 0 ? "Start free" : "Get started"} ${FX_ARROW}</a><ul>${items}</ul></article>`;
+      return html2`<article class="fx-plan" data-plan="${p.key}" aria-label="${p.name} plan"><div class="fx-plan-top"><h3>${p.name}</h3></div><p class="fx-price">${was}<strong>${free ? fxMoney(0, currency) : fxMoney(price, currency)}</strong><span>/month</span></p><p class="fx-price-note">${free ? "Free forever" : "Billed monthly"}</p><a class="fx-btn fx-btn-primary" href="${href}" data-plan-link>${free ? "Start free" : "Get started"} ${FX_ARROW}</a><ul>${items}</ul></article>`;
     }).join("");
-    return html2`<section class="fx-section fx-pricing" id="pricing" aria-labelledby="fx-pricing-title"><div class="fx-container"><div class="fx-head-center fx-reveal"><p class="fx-eyebrow">Pricing</p><h2 class="fx-h2" id="fx-pricing-title">${escapeWebsiteHtml(fxText(c, "pricing_title"))}</h2><p class="fx-lead" style="margin-top:16px">${escapeWebsiteHtml(fxText(c, "pricing_text"))}</p></div>${fxPromoActive() ? '<p class="fx-offer"><strong>33% off</strong> every paid plan until 31 December, 11:59pm</p>' : ""}<div class="fx-toggle" role="radiogroup" aria-label="Billing period" data-billing><button type="button" role="radio" aria-checked="true" data-mode="monthly">Monthly</button><button type="button" role="radio" aria-checked="false" data-mode="annual">Annual <em>4 months free</em></button></div><div class="fx-plans">${plans}</div><p class="fx-fine">Prices in South African rand. Conversation allowances reset on the 1st of each month.</p></div></section>`;
+    return html2`<section class="fx-section fx-pricing" id="pricing" aria-labelledby="fx-pricing-title"><div class="fx-container"><div class="fx-head-center fx-reveal"><p class="fx-eyebrow">Pricing</p><h2 class="fx-h2" id="fx-pricing-title">${escapeWebsiteHtml(fxText(c, "pricing_title"))}</h2><p class="fx-lead" style="margin-top:16px">${escapeWebsiteHtml(fxText(c, "pricing_text"))}</p></div><div class="fx-plans-wrap" data-plans-carousel><div class="fx-plans-view"><div class="fx-plans">${plans}</div></div></div><p class="fx-fine">Prices in ${FX_CURRENCIES[currency] ? FX_CURRENCIES[currency].label : FX_CURRENCIES.USD.label}. Conversation allowances reset on the 1st of each month.</p></div></section>`;
   }
   __name(fxPricing, "fxPricing");
   function fxFaq(c) {
@@ -5672,12 +5686,12 @@ var WebsiteModule = (() => {
     return html2`<section class="fx-cta fx-reveal" aria-labelledby="fx-cta-title"><h2 id="fx-cta-title">${escapeWebsiteHtml(fxText(c, "final_cta_title"))}</h2><p>${escapeWebsiteHtml(fxText(c, "final_cta_text"))}</p><div class="fx-hero-ctas"><a class="fx-btn fx-btn-light" href="/login?mode=signup">Start free ${FX_ARROW}</a><a class="fx-btn fx-btn-ghost-light" href="/contact">Talk to us</a></div></section>`;
   }
   __name(fxCta, "fxCta");
-  function fxJsonLd(c) {
+  function fxJsonLd(c, currency = "USD") {
     const data = {
       "@context": "https://schema.org",
       "@graph": [
         { "@type": "Organization", name: FX_SITE_NAME, url: "__FX_ORIGIN__/", email: fxText(c, "contact_email") },
-        { "@type": "SoftwareApplication", name: FX_SITE_NAME, applicationCategory: "BusinessApplication", operatingSystem: "Web", description: fxText(c, "seo_home_description"), offers: FX_PLANS.map((p) => ({ "@type": "Offer", name: p.name, price: String(fxPlanPrice(p)), priceCurrency: "ZAR" })) },
+        { "@type": "SoftwareApplication", name: FX_SITE_NAME, applicationCategory: "BusinessApplication", operatingSystem: "Web", description: fxText(c, "seo_home_description"), offers: FX_PLANS.map((p) => ({ "@type": "Offer", name: p.name, price: String(fxPlanPrice(p, currency)), priceCurrency: currency })) },
         { "@type": "FAQPage", mainEntity: FX_FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }
       ]
     };
@@ -5687,9 +5701,9 @@ var WebsiteModule = (() => {
   // The "Helping businesses answer every visitor" logo strip and the "Customer stories"
   // testimonials are hidden for now. Set this to true ("turn on testimonials") to show both again.
   const FX_SHOW_TESTIMONIALS = false;
-  function referenceHome(c) {
-    const body = html2`<main>${fxHero(c)}${FX_SHOW_TESTIMONIALS ? fxLogoBar() : ""}${fxHowItWorks(c)}${fxVideo()}${fxCapabilities()}${FX_SHOW_TESTIMONIALS ? fxTestimonials() : ""}${fxStats()}${fxPricing(c)}${fxFaq(c)}${fxCta(c)}</main>`;
-    return referenceShell(fxText(c, "seo_home_title"), fxText(c, "seo_home_description"), body, c, "fx-home", { jsonLd: fxJsonLd(c) });
+  function referenceHome(c, currency = "USD") {
+    const body = html2`<main>${fxHero(c)}${FX_SHOW_TESTIMONIALS ? fxLogoBar() : ""}${fxHowItWorks(c)}${fxVideo()}${fxCapabilities()}${FX_SHOW_TESTIMONIALS ? fxTestimonials() : ""}${fxStats()}${fxPricing(c, currency)}${fxFaq(c)}${fxCta(c)}</main>`;
+    return referenceShell(fxText(c, "seo_home_title"), fxText(c, "seo_home_description"), body, c, "fx-home", { jsonLd: fxJsonLd(c, currency) });
   }
   __name(referenceHome, "referenceHome");
   function referenceDemo(c) {
@@ -5869,10 +5883,16 @@ var WebsiteModule = (() => {
   }
   __name(referenceLegal, "referenceLegal");
   const checkoutPlans = {
-    essential: { name: "Essential", get price() { return fxRand(fxPlanPrice(FX_PLANS[1])) + "/month"; }, field: "checkout_essential_url" },
-    grow: { name: "Grow", get price() { return fxRand(fxPlanPrice(FX_PLANS[2])) + "/month"; }, field: "checkout_grow_url" },
-    enterprise: { name: "Enterprise", get price() { return fxRand(fxPlanPrice(FX_PLANS[3])) + "/month"; }, field: "checkout_enterprise_url" }
+    starter: { name: "Starter", field: "checkout_starter_url" },
+    essential: { name: "Essential", field: "checkout_essential_url" },
+    grow: { name: "Grow", field: "checkout_grow_url" },
+    enterprise: { name: "Enterprise", field: "checkout_enterprise_url" }
   };
+  function checkoutPrice(key, currency) {
+    const plan = FX_PLANS.find((p) => p.key === key);
+    return plan ? fxMoney(fxPlanPrice(plan, currency), currency) + "/month" : "";
+  }
+  __name(checkoutPrice, "checkoutPrice");
   function validCheckoutUrl(value) {
     try {
       const url = new URL(String(value || "").trim());
@@ -5882,11 +5902,8 @@ var WebsiteModule = (() => {
     }
   }
   __name(validCheckoutUrl, "validCheckoutUrl");
-  function referenceCheckout(plan, c, billing = "monthly") {
-    const monthly = Number(String(plan.price).replace(/[^0-9]/g, "")) || 0;
-    const annual = billing === "annual" && monthly > 0;
-    const priceLabel = annual ? `${fxRand(monthly * 8)}/year (4 months free)` : plan.price;
-    const subject = encodeURIComponent(`Fise AI ${plan.name} checkout (${annual ? "annual" : "monthly"})`);
+  function referenceCheckout(plan, c, priceLabel = "") {
+    const subject = encodeURIComponent(`Fise AI ${plan.name} checkout (monthly)`);
     return referenceShell(
       `${plan.name} checkout | Fise AI`,
       `Continue with the Fise AI ${plan.name} plan.`,
@@ -5987,12 +6004,13 @@ ${message}`,
     if (canonicalPaths[url.pathname]) return go(canonicalPaths[url.pathname]);
     if (url.pathname === "/profile") return showProfilePage(request, env, url);
     const { content: c } = await readWebsiteContent2(env);
-    const inner = await handlePublicPage2(url, c);
+    const currency = fxCurrencyForCountry(request.cf && request.cf.country);
+    const inner = await handlePublicPage2(url, c, currency);
     return inner.headers.get("content-type")?.startsWith("text/html") ? personalizeHeader(inner, request, env) : inner;
   }
   __name(handlePublicWebsite2, "handlePublicWebsite");
-  async function handlePublicPage2(url, c) {
-    if (url.pathname === "/") return response2(referenceHome(c), 200, url);
+  async function handlePublicPage2(url, c, currency = "USD") {
+    if (url.pathname === "/") return response2(referenceHome(c, currency), 200, url);
     if (url.pathname === "/privacy-policy") return response2(referenceLegal("privacy", c, url.origin), 200, url);
     if (url.pathname === "/terms-and-conditions") return response2(referenceLegal("terms", c, url.origin), 200, url);
     if (url.pathname === "/cookies") return response2(referenceLegal("cookies", c, url.origin), 200, url);
@@ -6006,7 +6024,7 @@ ${message}`,
       if (!plan) return go("/#pricing");
       const configured = validCheckoutUrl(c[plan.field]);
       if (configured) return go(configured);
-      return response2(referenceCheckout(plan, c, url.searchParams.get("billing") === "annual" ? "annual" : "monthly"), 200, url);
+      return response2(referenceCheckout(plan, c, checkoutPrice(key, currency)), 200, url);
     }
     return response2(referenceContact(c, String(url.searchParams.get("status") || "")), 200, url);
   }

@@ -65,18 +65,64 @@ test('internal links on public pages resolve to live routes or assets', async ()
   }
 });
 
+async function pricingFor(country) {
+  const { env } = environment();
+  const request = new Request(origin + '/');
+  if (country) Object.defineProperty(request, 'cf', { value: { country } });
+  const response = await worker.fetch(request, env);
+  const html = await response.text();
+  const section = html.match(/<section[^>]*id="pricing"[\s\S]*?<\/section>/)[0];
+  const cards = [...section.matchAll(/<article class="fx-plan"[^>]*aria-label="(\w+) plan">([\s\S]*?)<\/article>/g)].map((m) => ({
+    name: m[1],
+    price: m[2].match(/<strong>([^<]+)<\/strong>/)[1],
+    was: (m[2].match(/<s class="fx-was">[\s\S]*?<\/span>([^<]+)<\/s>/) || [])[1] || '',
+    html: m[2],
+  }));
+  return { html, section, cards, cache: response.headers.get('cache-control') };
+}
+
+test('pricing shows five plans in the visitor\'s regional currency', async () => {
+  const za = await pricingFor('ZA');
+  assert.deepEqual(za.cards.map((c) => c.name), ['Free', 'Starter', 'Essential', 'Grow', 'Enterprise']);
+  assert.deepEqual(za.cards.map((c) => c.price), ['R0', 'R299', 'R1,499', 'R4,999', 'R19,999']);
+  assert.equal(za.cards[1].was, 'R799');
+  assert.equal(za.cards.filter((c) => c.was).length, 1, 'only Starter shows a discount');
+  assert.equal(za.cache, 'no-store', 'regional prices are never cached across regions');
+  assert.doesNotMatch(za.section, /is-featured|fx-badge|fx-plan-blurb|Recommended|Popular|Annual|yearly/i);
+  assert.match(za.section, /data-plans-carousel/);
+  assert.doesNotMatch(za.section, /data-next|data-prev|fx-dot/, 'no arrows or counters');
+  const expected = { GB: ['£0', '£19.99', '£99', '£299', '£999', '£49'], DE: ['€0', '€19.99', '€99', '€299', '€999', '€49'], US: ['$0', '$19.99', '$99', '$299', '$999', '$49'], JP: ['$0', '$19.99', '$99', '$299', '$999', '$49'], '': ['$0', '$19.99', '$99', '$299', '$999', '$49'] };
+  for (const [country, prices] of Object.entries(expected)) {
+    const { cards } = await pricingFor(country);
+    assert.deepEqual([...cards.map((c) => c.price), cards[1].was], prices, country || 'no region');
+  }
+  const [free, starter] = za.cards;
+  assert.match(free.html, /is-off/, 'Free has no website installation');
+  assert.doesNotMatch(starter.html, /is-off/, 'Starter has every Free feature plus installation');
+  assert.match(starter.html, /50 AI conversations/);
+  assert.match(za.cards[2].html, /250 AI conversations/);
+  assert.match(za.cards[3].html, /1,000 AI conversations/);
+  assert.match(za.cards[4].html, /5,000 AI conversations[\s\S]*Pay as you go/);
+});
+
+test('checkout page shows the regional price for every paid plan', async () => {
+  const { env } = environment();
+  const request = new Request(origin + '/checkout?plan=starter');
+  Object.defineProperty(request, 'cf', { value: { country: 'GB' } });
+  const html = await (await worker.fetch(request, env)).text();
+  assert.match(html, /Starter/);
+  assert.match(html, /£19\.99\/month/);
+});
+
 test('homepage renders every redesigned section with accessible controls', async () => {
   const { html } = await page('/');
   for (const id of ['features', 'how', 'install', 'insights', 'pricing', 'faq']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(html, /role="tablist"/);
-  assert.match(html, /role="radiogroup" aria-label="Billing period"/);
+  assert.doesNotMatch(html, /Billing period|Annual|billed yearly|4 months free/i, 'annual plans are gone');
+  assert.doesNotMatch(html, /Recommended|Most popular/, 'no plan is labelled recommended');
   // The logo strip and the testimonials (the carousel) are switched together by FX_SHOW_TESTIMONIALS.
   assert.equal(/data-carousel/.test(html), /Helping businesses answer every visitor/.test(html), 'logo strip and testimonials show or hide together');
   assert.match(html, /aria-controls="fx-mobile-menu"/);
-  assert.match(html, /R16,000 billed yearly/, 'annual price is 8x monthly');
-  assert.match(html, /Annual <em>4 months free<\/em>/);
-  assert.doesNotMatch(html, /Billed monthly · 33% off/);
-  assert.doesNotMatch(html, /billed yearly · 4 months free/);
   assert.doesNotMatch(html, /Why choose Fise AI/, 'the why-choose section is gone');
   if (Date.now() < Date.parse('2026-12-31T23:59:00+02:00')) assert.match(html, /<div class="fx-promo" id="fx-promo"/, 'promo bar above the header');
   else assert.doesNotMatch(html, /fx-promo/, 'promo bar disappears after the offer ends');
@@ -122,9 +168,9 @@ test('versioned stylesheets are cached immutably and the dead demo video route r
   assert.equal(video.headers.get('location'), '/fise-product-walkthrough.mp4');
 });
 
-test('checkout reflects the annual billing choice', async () => {
+test('checkout has no annual option and stays out of search results', async () => {
   const { html } = await page('/checkout?plan=grow&billing=annual');
-  assert.match(html, /R16,000\/year/);
+  assert.doesNotMatch(html, /\/year|4 months free/);
   assert.match(html, /noindex/);
 });
 
