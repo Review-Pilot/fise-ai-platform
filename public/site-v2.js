@@ -114,7 +114,7 @@ if(plansWrap){
       $$('a,button',card).forEach((el)=>{if(off||peek)el.setAttribute('tabindex','-1');else el.removeAttribute('tabindex')});
     });
   };
-  const go=(next)=>{start=next;render()};
+  const go=(next)=>{start=next;render()};plansWrap.__go=go;plansWrap.__get=()=>start;
   cards.forEach((card,i)=>{
     card.addEventListener('click',(e)=>{
       if(card.classList.contains('is-peek-left')){e.preventDefault();go(start-1)}
