@@ -2100,7 +2100,7 @@ Date: ${lead.created_at}`
         .messages,.history-view{grid-area:2/1}.composer-wrap{grid-area:3/1}
         .questions{width:min(calc(100% - 24px),560px);margin:0 auto 10px;padding:12px 0 4px;border:0;box-shadow:none;background:transparent}
         .panel.started .questions,.panel.history .questions{display:none}
-        .history-view{overflow-x:hidden}.history-item{overflow:hidden;gap:10px}.history-copy{flex:1 1 auto;min-width:0;max-width:100%}.history-first,.history-date{display:block;max-width:100%}.history-first{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-date{margin-top:4px}.history-arrow{flex:0 0 auto}
+        .history-view{overflow-x:hidden}.history-item{overflow:hidden;gap:10px}.history-copy{flex:1 1 auto;min-width:0;max-width:100%}.history-first,.history-date{display:block;max-width:100%}.history-first{white-space:normal;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}.history-date{margin-top:4px}.history-arrow{flex:0 0 auto}
       </style>
       <div class="callout"${config.show_help_bubble === true ? "" : ' style="display:none"'}>Need help with anything? 👋</div>
       <button class="launcher" type="button" aria-label="Open chat">${config.launcher_style === "classic" ? CLASSIC_ICON : LAUNCH_ICON}</button>
