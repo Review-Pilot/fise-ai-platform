@@ -1368,6 +1368,7 @@ var ChatModule = (() => {
       }
       const visitorHash = await sha256(`${bot.id}|${visitorId}`);
       await env.DB.prepare("INSERT INTO widget_events (id,chatbot_id,visitor_hash,event_type,page_url,created_at) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), bot.id, visitorHash, type, String(pageUrl || "").slice(0, 500), (/* @__PURE__ */ new Date()).toISOString()).run();
+      await bumpAnalyticsPulse(env, bot.id);
     } catch (error) {
       console.warn("widget event not recorded", error?.message || error);
     }
@@ -1488,6 +1489,7 @@ ${tone}`;
     `).bind(bot.id, cacheHash, reply, JSON.stringify(sources), expiresAt, finishedAt));
     }
     await env.DB.batch(statements);
+    await bumpAnalyticsPulse(env, bot.id);
   }
   __name(saveAssistantReply, "saveAssistantReply");
   function finalizeAssistantReply(rawReply, bot, userMessage = "") {
@@ -1702,6 +1704,7 @@ ${tone}`;
     await env.DB.prepare(`
     INSERT INTO messages (id,conversation_id,role,content,created_at) VALUES (?,?,'user',?,?)
   `).bind(crypto.randomUUID(), conversationId, recordedMessage, now).run();
+    await bumpAnalyticsPulse(env, bot.id);
     if (env.SCAN_QUEUE) {
       const payload = { conversation_id: conversationId, page_url: pageUrl, message: recordedMessage, created_at: now };
       if (isNewConversation) await env.SCAN_QUEUE.send({ type: "chatbot_automation", chatbotId: bot.id, trigger: "conversation_started", payload });
@@ -1990,6 +1993,7 @@ Date: ${lead.created_at}`
     INSERT INTO leads (id,chatbot_id,conversation_id,name,email,phone,business_name,enquiry,created_at)
     VALUES (?,?,?,?,?,?,?,?,?)
   `).bind(crypto.randomUUID(), bot.id, validConversation, lead.name, lead.email, lead.phone, lead.business_name, lead.enquiry, lead.created_at).run();
+    await bumpAnalyticsPulse(env, bot.id);
     if (env.SCAN_QUEUE) await env.SCAN_QUEUE.send({
       type: "chatbot_automation",
       chatbotId: bot.id,
@@ -2152,7 +2156,7 @@ Date: ${lead.created_at}`
       button.onclick = () => showLeadForm(true); questionGrid.appendChild(button);
     }
 
-    launcher.onclick = () => { panel.classList.add("open"); callout.style.display = "none"; launcher.style.display = "none"; input.focus(); if (!configOverride && script.dataset.preview !== "1") { try { fetch(api + "/api/widget/event?key=" + encodeURIComponent(key), { method: "POST", mode: "cors", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "open", visitor_id: visitor, page_url: location.href.slice(0, 500) }) }).catch(() => {}); } catch (e) {} } };
+    launcher.onclick = () => { panel.classList.add("open"); callout.style.display = "none"; launcher.style.display = "none"; input.focus(); if (script.dataset.preview !== "1") { try { fetch(api + "/api/widget/event?key=" + encodeURIComponent(key), { method: "POST", mode: "cors", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "open", visitor_id: visitor, page_url: location.href.slice(0, 500) }) }).catch(() => {}); } catch (e) {} } };
     close.onclick = () => { panel.classList.remove("open"); quickMenu.classList.remove("open"); launcher.style.display = "grid"; avoidObstacles(); };
     historyTrigger.onclick = () => { panel.classList.add("history"); quickMenu.classList.remove("open"); loadHistory(); };
     historyNew.onclick = () => { panel.classList.remove("history"); resetMessages(true); input.focus(); };
@@ -2485,7 +2489,7 @@ Date: ${lead.created_at}`
       if (!previewMode && needsDailyIntro()) renderDailyIntro();
       else renderWelcome(false);
       launcher.onclick = () => {
-        if (!configOverride && !previewMode) { try { fetch(api + "/api/widget/event?key=" + encodeURIComponent(key), { method: "POST", mode: "cors", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "open", visitor_id: visitor, page_url: location.href.slice(0, 500) }) }).catch(() => {}); } catch (e) {} }
+        if (!previewMode) { try { fetch(api + "/api/widget/event?key=" + encodeURIComponent(key), { method: "POST", mode: "cors", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "open", visitor_id: visitor, page_url: location.href.slice(0, 500) }) }).catch(() => {}); } catch (e) {} }
         panel.classList.add("open");
         callout.style.display = "none";
         launcher.style.display = "none";
@@ -3183,7 +3187,7 @@ Date: ${lead.created_at}`
     const nameHelpers = /* @__PURE__ */ new Set(["__name"]);
     for (const match of (legacySrc + modernSrc + avoidSrc).matchAll(/__name\d*(?=\()/g)) nameHelpers.add(match[0]);
     const nameShims = Array.from(nameHelpers).map((id) => `const ${id}=(target)=>target;`).join("");
-    return `(()=>{${nameShims}const legacy=${legacySrc};const modern=${modernSrc};const avoid=${avoidSrc};const script=document.currentScript;if(!script||script.dataset.fiseLoaded==="1")return;script.dataset.fiseLoaded="1";const key=script.dataset.chatbotKey||"";if(!key)return;const api=new URL(script.src).origin;script.__fiseMount={legacy,modern};script.__fiseAvoid=avoid;fetch(api+"/api/widget/config?key="+encodeURIComponent(key),{mode:"cors"}).then((response)=>response.ok?response.json():Promise.reject(new Error("Unavailable"))).then((config)=>{if(script.dataset.forceVersion==="1"||script.dataset.forceVersion==="2")config.widget_version=script.dataset.forceVersion;script.__fiseConfig=config;(config.widget_version==="2"?modern:legacy)(config,script)}).catch((error)=>console.warn("Fise widget:",error.message));})();`;
+    return `(()=>{${nameShims}const legacy=${legacySrc};const modern=${modernSrc};const avoid=${avoidSrc};const script=document.currentScript;if(!script||script.dataset.fiseLoaded==="1")return;script.dataset.fiseLoaded="1";const key=script.dataset.chatbotKey||"";if(!key)return;const api=new URL(script.src).origin;script.__fiseMount={legacy,modern};script.__fiseAvoid=avoid;let vid="";try{vid=localStorage.getItem("fise-visitor")||"";if(!vid){vid=crypto.randomUUID();localStorage.setItem("fise-visitor",vid)}}catch(e){}fetch(api+"/api/widget/config?key="+encodeURIComponent(key)+(vid?"&visitor_id="+encodeURIComponent(vid)+"&page_url="+encodeURIComponent(location.href.slice(0,500)):"")+(script.dataset.preview==="1"?"&preview=1":""),{mode:"cors"}).then((response)=>response.ok?response.json():Promise.reject(new Error("Unavailable"))).then((config)=>{if(script.dataset.forceVersion==="1"||script.dataset.forceVersion==="2")config.widget_version=script.dataset.forceVersion;script.__fiseConfig=config;(config.widget_version==="2"?modern:legacy)(config,script)}).catch((error)=>console.warn("Fise widget:",error.message));})();`;
   }
   __name(widgetJavascript, "widgetJavascript");
   function serveWidgetScript2() {
@@ -10693,15 +10697,59 @@ async function updateChatbotSettings(request, env, chatbotId) {
   );
 }
 __name(updateChatbotSettings, "updateChatbotSettings");
-var ANALYTICS_DAYS = 30;
+var ANALYTICS_PRESETS = [
+  ["1h", "Last 1 hour", 36e5], ["8h", "Last 8 hours", 288e5],
+  ["1d", "Last 1 day", 864e5], ["3d", "Last 3 days", 2592e5],
+  ["1w", "Last 1 week", 6048e5], ["2w", "Last 2 weeks", 12096e5],
+  ["1m", "Last 1 month", 2592e6], ["3m", "Last 3 months", 78624e5],
+  ["6m", "Last 6 months", 157248e5], ["1y", "Last 1 year", 31536e6]
+];
 var ANALYTICS_UNANSWERED_SQL = "(lower(a.content) LIKE '%unable to help%' OR lower(a.content) LIKE '%unable to assist%' OR lower(a.content) LIKE '%contact our support team%' OR lower(a.content) LIKE '%connect you with our support team%')";
-async function analyticsData(env, chatbotId) {
-  const since = new Date(Date.now() - ANALYTICS_DAYS * 864e5).toISOString();
+var analyticsPulseReady = false;
+async function ensureAnalyticsTables(env) {
+  if (analyticsPulseReady) return;
   try {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS widget_events (id TEXT PRIMARY KEY,chatbot_id TEXT NOT NULL,visitor_hash TEXT NOT NULL,event_type TEXT NOT NULL,page_url TEXT,created_at TEXT NOT NULL)").run();
     await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_widget_events_bot_created ON widget_events(chatbot_id,event_type,created_at)").run();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS analytics_pulse (chatbot_id TEXT PRIMARY KEY,ts INTEGER NOT NULL)").run();
+    analyticsPulseReady = true;
   } catch {
   }
+}
+__name(ensureAnalyticsTables, "ensureAnalyticsTables");
+async function bumpAnalyticsPulse(env, chatbotId) {
+  try {
+    await ensureAnalyticsTables(env);
+    await env.DB.prepare("INSERT INTO analytics_pulse (chatbot_id,ts) VALUES (?,?) ON CONFLICT(chatbot_id) DO UPDATE SET ts=excluded.ts").bind(chatbotId, Date.now()).run();
+  } catch {
+  }
+}
+__name(bumpAnalyticsPulse, "bumpAnalyticsPulse");
+function analyticsRange(url) {
+  const now = Date.now();
+  const preset = ANALYTICS_PRESETS.find((p) => p[0] === url.searchParams.get("range"));
+  const from = Date.parse(url.searchParams.get("from") || "");
+  const to = Date.parse(url.searchParams.get("to") || "");
+  if (!preset && Number.isFinite(from) && Number.isFinite(to) && to > from && to - from <= 63e9 && from > now - 63e9) {
+    return { custom: true, key: "custom", since: new Date(from), until: new Date(Math.min(to, now + 6e4)), from, to };
+  }
+  const chosen = preset || ANALYTICS_PRESETS.find((p) => p[0] === "1m");
+  return { custom: false, key: chosen[0], label: chosen[1], since: new Date(now - chosen[2]), until: new Date(now) };
+}
+__name(analyticsRange, "analyticsRange");
+function analyticsRangeLabel(range) {
+  if (!range.custom) return range.label;
+  const f = (d) => new Date(d).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${f(range.since)} – ${f(range.until)}`;
+}
+__name(analyticsRangeLabel, "analyticsRangeLabel");
+async function analyticsData(env, chatbotId, range) {
+  await ensureAnalyticsTables(env);
+  const since = range.since.toISOString();
+  const until = range.until.toISOString();
+  const sinceSec = Math.floor(range.since.getTime() / 1e3);
+  const spanSec = Math.max(60, Math.floor((range.until.getTime() - range.since.getTime()) / 1e3));
+  const bucketSec = [300, 900, 1800, 3600, 10800, 21600, 86400, 172800, 604800].find((s) => spanSec / s <= 48) || 604800;
   const one = async (sql, ...binds) => {
     try {
       return (await env.DB.prepare(sql).bind(...binds).first()) || {};
@@ -10716,34 +10764,66 @@ async function analyticsData(env, chatbotId) {
       return [];
     }
   };
-  const loads = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='load' AND created_at>=?) AS page_loads,
-      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND created_at>=?
-        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=?)) AS visitors`, chatbotId, since, chatbotId, since, chatbotId, since);
-  const opens = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=?) AS opens,
-      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=?
-        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=?)) AS openers`, chatbotId, since, chatbotId, since, chatbotId, since);
+  const W = [chatbotId, since, until];
+  const loads = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='load' AND created_at>=? AND created_at<=?) AS page_loads,
+      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND created_at>=? AND created_at<=?
+        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=?)) AS visitors`, ...W, ...W, ...W);
+  const opens = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=? AND created_at<=?) AS opens,
+      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=? AND created_at<=?
+        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=?)) AS openers`, ...W, ...W, ...W);
   const askers = await one(`SELECT COUNT(*) AS asked, COALESCE(SUM(CASE WHEN n>=2 THEN 1 ELSE 0 END),0) AS multi FROM (
       SELECT c.visitor_id_hash AS v, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
-      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? GROUP BY c.visitor_id_hash)`, chatbotId, since);
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? GROUP BY c.visitor_id_hash)`, ...W);
   const convo = await one(`SELECT COUNT(DISTINCT c.id) AS conversations, COUNT(m.id) AS questions FROM conversations c JOIN messages m ON m.conversation_id=c.id AND m.role='user'
-      WHERE c.chatbot_id=? AND m.created_at>=?`, chatbotId, since);
-  const leads = await one("SELECT COUNT(*) AS total FROM leads WHERE chatbot_id=? AND created_at>=?", chatbotId, since);
+      WHERE c.chatbot_id=? AND m.created_at>=? AND m.created_at<=?`, ...W);
+  const leads = await one("SELECT COUNT(*) AS total FROM leads WHERE chatbot_id=? AND created_at>=? AND created_at<=?", ...W);
   const topQuestions = await many(`SELECT lower(trim(m.content)) AS q, MIN(m.content) AS sample, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
-      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND length(trim(m.content))>0 GROUP BY q ORDER BY n DESC, MAX(m.created_at) DESC LIMIT 10`, chatbotId, since);
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? AND length(trim(m.content))>0 GROUP BY q ORDER BY n DESC, MAX(m.created_at) DESC LIMIT 10`, ...W);
   const unanswered = await many(`SELECT lower(trim(u.content)) AS q, MIN(u.content) AS sample, COUNT(*) AS n FROM messages a
       JOIN conversations c ON c.id=a.conversation_id
       JOIN messages u ON u.id=(SELECT id FROM messages WHERE conversation_id=a.conversation_id AND role='user' AND created_at<=a.created_at ORDER BY created_at DESC LIMIT 1)
-      WHERE c.chatbot_id=? AND a.role='assistant' AND a.created_at>=? AND ${ANALYTICS_UNANSWERED_SQL} GROUP BY q ORDER BY n DESC LIMIT 8`, chatbotId, since);
+      WHERE c.chatbot_id=? AND a.role='assistant' AND a.created_at>=? AND a.created_at<=? AND ${ANALYTICS_UNANSWERED_SQL} GROUP BY q ORDER BY n DESC LIMIT 8`, ...W);
   const hours = await many(`SELECT CAST(strftime('%H', datetime(m.created_at,'+2 hours')) AS INTEGER) AS h, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
-      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? GROUP BY h`, chatbotId, since);
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? GROUP BY h`, ...W);
   const weekdays = await many(`SELECT CAST(strftime('%w', datetime(m.created_at,'+2 hours')) AS INTEGER) AS d, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
-      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? GROUP BY d`, chatbotId, since);
-  const pages = await many(`SELECT page_url, COUNT(*) AS n FROM conversations WHERE chatbot_id=? AND created_at>=? AND page_url IS NOT NULL AND page_url<>'' GROUP BY page_url ORDER BY n DESC LIMIT 5`, chatbotId, since);
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? GROUP BY d`, ...W);
+  const pages = await many(`SELECT page_url, COUNT(*) AS n FROM conversations WHERE chatbot_id=? AND created_at>=? AND created_at<=? AND page_url IS NOT NULL AND page_url<>'' GROUP BY page_url ORDER BY n DESC LIMIT 5`, ...W);
+  const seriesLoads = await many(`SELECT CAST((CAST(strftime('%s',created_at) AS INTEGER)-?)/? AS INTEGER) AS b, COUNT(*) AS n FROM widget_events WHERE event_type='load' AND chatbot_id=? AND created_at>=? AND created_at<=? GROUP BY b`, sinceSec, bucketSec, ...W);
+  const seriesQuestions = await many(`SELECT CAST((CAST(strftime('%s',m.created_at) AS INTEGER)-?)/? AS INTEGER) AS b, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
+      WHERE m.role='user' AND c.chatbot_id=? AND m.created_at>=? AND m.created_at<=? GROUP BY b`, sinceSec, bucketSec, ...W);
   const trackingStart = await one("SELECT MIN(created_at) AS first FROM widget_events WHERE chatbot_id=?", chatbotId);
-  return { loads, opens, askers, convo, leads, topQuestions, unanswered, hours, weekdays, pages, trackingStart: trackingStart.first || "" };
+  return { loads, opens, askers, convo, leads, topQuestions, unanswered, hours, weekdays, pages, series: { sinceSec, bucketSec, loads: seriesLoads, questions: seriesQuestions }, trackingStart: trackingStart.first || "" };
 }
 __name(analyticsData, "analyticsData");
-function analyticsPage(bot, d) {
+function analyticsChart(series) {
+  const count = Math.max(2, Math.min(60, Math.ceil((Date.now() / 1e3 - series.sinceSec) / series.bucketSec) + 1));
+  const toMap = (rows) => new Map(rows.map((r) => [Number(r.b), Number(r.n)]));
+  const loadMap = toMap(series.loads);
+  const questionMap = toMap(series.questions);
+  const buckets = Array.from({ length: count }, (_, i) => ({ i, loads: loadMap.get(i) || 0, questions: questionMap.get(i) || 0, t: (series.sinceSec + i * series.bucketSec) * 1e3 }));
+  const max = Math.max(1, ...buckets.map((b) => Math.max(b.loads, b.questions)));
+  const nice = max <= 4 ? 4 : Math.ceil(max / 4) * 4;
+  const W = 760, H = 220, L = 34, R = 10, T = 12, B = 26;
+  const x = (i) => L + i * (W - L - R) / (count - 1);
+  const y = (v) => T + (H - T - B) * (1 - v / nice);
+  const line = (key) => buckets.map((b, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(b[key]).toFixed(1)}`).join("");
+  const area = (key) => `${line(key)}L${x(count - 1).toFixed(1)},${y(0)}L${x(0).toFixed(1)},${y(0)}Z`;
+  const daily = series.bucketSec >= 86400;
+  const label = (t) => new Date(t).toLocaleString("en-ZA", daily ? { timeZone: "Africa/Johannesburg", day: "numeric", month: "short" } : { timeZone: "Africa/Johannesburg", hour: "2-digit", minute: "2-digit", hour12: false });
+  const tipLabel = (t) => new Date(t).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: daily ? void 0 : "2-digit", minute: daily ? void 0 : "2-digit", hour12: false });
+  const grid = [0, 1, 2, 3, 4].map((g) => `<line x1="${L}" x2="${W - R}" y1="${y(nice / 4 * g).toFixed(1)}" y2="${y(nice / 4 * g).toFixed(1)}" class="an-grid-line"/><text x="${L - 8}" y="${(y(nice / 4 * g) + 4).toFixed(1)}" text-anchor="end" class="an-axis">${Math.round(nice / 4 * g)}</text>`).join("");
+  const ticks = Math.min(6, count);
+  const xl = Array.from({ length: ticks }, (_, k) => {
+    const i = Math.round(k * (count - 1) / (ticks - 1));
+    return `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="${k === 0 ? "start" : k === ticks - 1 ? "end" : "middle"}" class="an-axis">${escapeHtml(label(buckets[i].t))}</text>`;
+  }).join("");
+  const hits = buckets.map((b) => `<rect x="${(x(b.i) - (W - L - R) / (count - 1) / 2).toFixed(1)}" y="${T}" width="${((W - L - R) / (count - 1)).toFixed(1)}" height="${H - T - B}" fill="transparent"><title>${escapeHtml(tipLabel(b.t))}: ${b.loads} page loads, ${b.questions} questions</title></rect>`).join("");
+  return `<svg class="an-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Page loads and questions over time">${grid}
+    <path d="${area("loads")}" class="an-area an-area-a"/><path d="${line("loads")}" class="an-line an-line-a"/>
+    <path d="${area("questions")}" class="an-area an-area-b"/><path d="${line("questions")}" class="an-line an-line-b"/>${xl}${hits}</svg>`;
+}
+__name(analyticsChart, "analyticsChart");
+function analyticsPage(bot, d, range) {
   const num = (v) => Number(v || 0);
   const fmt = (v) => num(v).toLocaleString("en-ZA");
   const pct = (a, b) => num(b) > 0 ? `${Math.round(num(a) / num(b) * 1e3) / 10}%` : "—";
@@ -10782,39 +10862,59 @@ function analyticsPage(bot, d) {
   }).join("");
   const peakHour = [...hourMap.entries()].sort((a, b) => b[1] - a[1])[0];
   const peakDay = [...dayMap.entries()].sort((a, b) => b[1] - a[1])[0];
-  const peak = peakHour && peakHour[1] > 0 ? `Busiest time: ${dayNames[peakDay[0]]}s, around ${String(peakHour[0]).padStart(2, "0")}:00 (South African time).` : "No questions yet.";
-  const pagesList = d.pages.length ? `<ol class="an-list">${d.pages.map((r) => `<li><span>${escapeHtml(String(r.page_url).replace(/^https?:\/\//, "").slice(0, 90))}</span><b>${fmt(r.n)}</b></li>`).join("")}</ol>` : `<p class="an-empty">No conversations yet.</p>`;
-  const tracking = d.trackingStart ? `Visitor and open tracking started ${escapeHtml(new Date(d.trackingStart).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "long", year: "numeric" }))}; earlier days only include questions and leads.` : "Visitor and open tracking starts as soon as your chatbot is on a live website and visitors load the page. Previews inside the dashboard are not counted.";
+  const peak = peakHour && peakHour[1] > 0 ? `Busiest time: ${dayNames[peakDay[0]]}s, around ${String(peakHour[0]).padStart(2, "0")}:00 (South African time).` : "No questions in this period.";
+  const pagesList = d.pages.length ? `<ol class="an-list">${d.pages.map((r) => `<li><span>${escapeHtml(String(r.page_url).replace(/^https?:\/\//, "").slice(0, 90))}</span><b>${fmt(r.n)}</b></li>`).join("")}</ol>` : `<p class="an-empty">No conversations in this period.</p>`;
+  const tracking = d.trackingStart ? `Visitor and open tracking started ${escapeHtml(new Date(d.trackingStart).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "long", year: "numeric" }))}; earlier periods only include questions and leads.` : "Visitor and open tracking starts as soon as visitors load a page that has your chatbot. Previews inside the dashboard are not counted.";
+  const label = analyticsRangeLabel(range);
+  const presetLinks = ANALYTICS_PRESETS.map((p) => `<a href="?range=${p[0]}" data-range="${p[0]}" class="an-preset${!range.custom && range.key === p[0] ? " is-active" : ""}">${escapeHtml(p[1])}</a>`).join("");
+  const picker = `<div class="an-picker" data-an-picker data-from="${range.since.toISOString()}" data-to="${range.until.toISOString()}" data-custom="${range.custom ? "1" : "0"}">
+      <button type="button" class="an-pick-btn" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg><span>${escapeHtml(label)}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="an-pop" role="dialog" aria-label="Choose a time frame" hidden><div class="an-presets">${presetLinks}</div><div class="an-cal" data-an-cal></div></div>
+    </div>`;
   const style = `<style>
+    .an-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+    .an-live{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--g200,#e5e5e5);border-radius:99px;background:#fff;font-size:12.5px;font-weight:500;color:var(--g600,#525252)}.an-live i{width:8px;height:8px;border-radius:50%;background:#a3a3a3}.an-live.is-on i{background:#16a34a;box-shadow:0 0 0 0 rgba(22,163,74,.5);animation:anpulse 2s infinite}@keyframes anpulse{70%{box-shadow:0 0 0 7px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
+    .an-picker{position:relative}.an-pick-btn{display:inline-flex;align-items:center;gap:10px;height:42px;padding:0 14px;border:1px solid var(--g300,#d4d4d4);border-radius:12px;background:#fff;font:inherit;font-size:14px;font-weight:600;color:var(--ink,#0a0a0a);cursor:pointer;box-shadow:0 1px 2px rgba(10,10,10,.04)}.an-pick-btn:hover{border-color:var(--g400,#a3a3a3)}.an-pick-btn:focus-visible,.an-preset:focus-visible,.an-day:focus-visible{outline:2px solid var(--ink,#0a0a0a);outline-offset:2px}
+    .an-pop{position:absolute;z-index:40;top:calc(100% + 8px);left:0;display:flex;width:min(640px,calc(100vw - 32px));border:1px solid var(--g200,#e5e5e5);border-radius:16px;background:#fff;box-shadow:0 24px 60px rgba(10,10,10,.16),0 2px 6px rgba(10,10,10,.06);overflow:hidden}.an-pop[hidden]{display:none}
+    .an-presets{display:flex;flex-direction:column;gap:2px;width:178px;padding:12px;border-right:1px solid var(--g200,#e5e5e5);background:var(--paper,#fafafa)}
+    .an-preset{padding:9px 12px;border-radius:9px;font-size:14px;color:var(--g700,#404040)!important;text-decoration:none!important}.an-preset:hover{background:var(--g100,#f2f2f2)}.an-preset.is-active{background:var(--ink,#0a0a0a);color:#fff!important;font-weight:600}
+    .an-cal{flex:1;padding:16px 18px;min-width:0}.an-cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.an-cal-head strong{font-size:14.5px}.an-cal-nav{width:30px;height:30px;border:1px solid var(--g200,#e5e5e5);border-radius:9px;background:#fff;cursor:pointer;font-size:15px;line-height:1}.an-cal-nav:hover{background:var(--g100,#f2f2f2)}
+    .an-dow,.an-days{display:grid;grid-template-columns:repeat(7,1fr)}.an-dow span{text-align:center;font-size:11.5px;color:var(--g500,#737373);padding:4px 0}
+    .an-day{height:34px;border:0;background:none;font:inherit;font-size:13.5px;color:var(--ink,#0a0a0a);cursor:pointer;border-radius:0;position:relative}.an-day:hover:not(:disabled){background:var(--g100,#f2f2f2)}.an-day:disabled{color:var(--g300,#d4d4d4);cursor:default}.an-day.is-other{color:var(--g400,#a3a3a3)}.an-day.in-range{background:#ececec}.an-day.is-edge,.an-day.is-edge:hover:not(:disabled){background:var(--ink,#0a0a0a);color:#fff;border-radius:9px;z-index:1}.an-day.is-today:not(.is-edge){font-weight:700;text-decoration:underline}
+    .an-times{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 12px}.an-times label{display:grid;gap:4px;font-size:12px;color:var(--g500,#737373)}.an-times input{height:36px;padding:0 10px;border:1px solid var(--g300,#d4d4d4);border-radius:9px;font:inherit;font-size:13.5px;color:var(--ink,#0a0a0a);background:#fff}
+    .an-cal-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}.an-cal-foot small{font-size:12.5px;color:var(--g600,#525252)}.an-cal-foot div{display:flex;gap:8px}.an-btn{height:36px;padding:0 16px;border-radius:10px;border:1px solid var(--g300,#d4d4d4);background:#fff;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}.an-btn.primary{background:var(--ink,#0a0a0a);border-color:var(--ink,#0a0a0a);color:#fff}.an-btn:disabled{opacity:.4;cursor:default}
+    @media(max-width:640px){.an-pop{flex-direction:column}.an-presets{width:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--g200,#e5e5e5)}}
     .an-wrap{display:grid;gap:18px}.an-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
     .an-tile{display:grid;gap:4px;padding:16px 18px;border:1px solid var(--g200,#e5e5e5);border-radius:14px;background:#fff}
     .an-tile span{font-size:13px;color:var(--g500,#737373)}.an-tile strong{font-size:30px;letter-spacing:-.03em;font-weight:600;line-height:1.1}.an-tile small{font-size:12.5px;color:var(--g600,#525252)}
     .an-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
-    .an-card{padding:20px 22px;border:1px solid var(--g200,#e5e5e5);border-radius:16px;background:#fff}.an-card h2{margin:0 0 4px;font-size:16px;font-weight:600}.an-card>p{margin:0 0 14px;font-size:13px;color:var(--g500,#737373)}
+    .an-card{padding:20px 22px;border:1px solid var(--g200,#e5e5e5);border-radius:16px;background:#fff}.an-card.wide{grid-column:1/-1}.an-card h2{margin:0 0 4px;font-size:16px;font-weight:600}.an-card>p{margin:0 0 14px;font-size:13px;color:var(--g500,#737373)}
+    .an-legend{display:flex;gap:16px;margin:0 0 6px;font-size:12.5px;color:var(--g600,#525252)}.an-legend span{display:inline-flex;align-items:center;gap:6px}.an-legend i{width:10px;height:10px;border-radius:3px}
+    .an-chart{width:100%;height:auto;display:block}.an-grid-line{stroke:var(--g200,#e5e5e5);stroke-width:1}.an-axis{font-size:11px;fill:var(--g500,#737373)}.an-line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.an-line-a{stroke:#6b7280}.an-line-b{stroke:#0a0a0a}.an-area-a{fill:rgba(107,114,128,.10)}.an-area-b{fill:rgba(10,10,10,.08)}
     .an-bar{display:grid;grid-template-columns:150px 1fr 52px;align-items:center;gap:10px;margin:10px 0;font-size:13.5px}.an-bar b{text-align:right}
-    .an-bar-track{height:12px;border-radius:99px;background:var(--g100,#f2f2f2);overflow:hidden}.an-bar-track i{display:block;height:100%;border-radius:99px;background:var(--ink,#0a0a0a)}
+    .an-bar-track{height:12px;border-radius:99px;background:var(--g100,#f2f2f2);overflow:hidden}.an-bar-track i{display:block;height:100%;border-radius:99px;background:var(--ink,#0a0a0a);transition:width .4s}
     .an-list{margin:0;padding:0;list-style:none;display:grid;gap:2px}.an-list li{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--g100,#f2f2f2);font-size:14px}.an-list li:first-child{border-top:0}.an-list li span{overflow-wrap:anywhere}.an-list b{white-space:nowrap;color:var(--g600,#525252)}
     .an-cols{display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:6px}.an-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}.an-col i{display:block;width:100%;min-height:2px;border-radius:4px 4px 0 0;background:var(--ink,#0a0a0a)}.an-col span{font-size:10.5px;color:var(--g500,#737373);height:14px;margin-top:4px}
-    .an-live{margin:0 0 12px;font-size:13px;color:var(--g500,#737373);display:flex;align-items:center;gap:8px}.an-live i{width:8px;height:8px;border-radius:50%;background:#16a34a;animation:anpulse 1.6s infinite}@keyframes anpulse{50%{opacity:.35}}
     .an-empty{margin:0;color:var(--g500,#737373);font-size:14px}.an-note{font-size:12.5px;color:var(--g500,#737373)}
     @media(max-width:560px){.an-bar{grid-template-columns:110px 1fr 44px}}
   </style>`;
   return documentPage(`Analytics for ${bot.name}`, `<!--preview-key:${encodeURIComponent(bot.public_key || "")}--><!--/dashboard/chatbots/${encodeURIComponent(bot.id)}/analytics--> <main class="wrap analytics-page">${style}
-    <div class="dashboard-head"><div><div class="eyebrow">Last ${ANALYTICS_DAYS} days</div><h1>${escapeHtml(bot.name)} analytics</h1>
+    <div class="dashboard-head"><div><div class="eyebrow">Analytics</div><h1>${escapeHtml(bot.name)} analytics</h1>
     <p class="muted">See who visits your site, who talks to your chatbot and what they want to know.</p></div><a class="btn ghost" href="/dashboard">Back to dashboard</a></div>
-    <p class="an-live"><i></i>Live · updates every 15 seconds</p>
+    <div class="an-toolbar">${picker}<span class="an-live" data-an-live><i></i>Live</span></div>
     <div class="an-wrap" id="an-live-region">
       <div class="an-tiles">${tiles}</div>
       <div class="an-grid">
+        <section class="an-card wide"><h2>Activity over time</h2><div class="an-legend"><span><i style="background:#6b7280"></i>Page loads</span><span><i style="background:#0a0a0a"></i>Questions asked</span></div>${analyticsChart(d.series)}</section>
         <section class="an-card"><h2>Visitor funnel</h2><p>How visitors move from your page to a lead.</p>${funnel}</section>
-        <section class="an-card"><h2>Most asked questions</h2><p>What visitors ask most often.</p>${questionList(d.topQuestions, "No questions asked yet.")}</section>
-        <section class="an-card"><h2>Questions the chatbot couldn't answer</h2><p>Add this information to your chatbot to improve it.</p>${questionList(d.unanswered, "Nothing unanswered. The chatbot has coped with every question so far.")}</section>
+        <section class="an-card"><h2>Most asked questions</h2><p>What visitors ask most often.</p>${questionList(d.topQuestions, "No questions asked in this period.")}</section>
+        <section class="an-card"><h2>Questions the chatbot couldn't answer</h2><p>Add this information to your chatbot to improve it.</p>${questionList(d.unanswered, "Nothing unanswered in this period.")}</section>
         <section class="an-card"><h2>Busiest hours</h2><p>${escapeHtml(peak)}</p><div class="an-cols">${hourBars}</div></section>
         <section class="an-card"><h2>Busiest days</h2><p>Questions by day of the week.</p><div class="an-cols">${dayBars}</div></section>
         <section class="an-card"><h2>Pages with the most chats</h2><p>Where conversations start.</p>${pagesList}</section>
       </div>
       <p class="an-note">${tracking} Visitors are counted per browser, so someone who clears their browser data may be counted twice.</p>
-    </div><script src="/dashboard-analytics.js" defer></script></main>`);
+    </div><script src="/analytics-live.js?v=20261214" defer></script></main>`);
 }
 __name(analyticsPage, "analyticsPage");
 async function showAnalytics(request, env, chatbotId) {
@@ -10822,9 +10922,51 @@ async function showAnalytics(request, env, chatbotId) {
   if (!user) return redirect("/login");
   const bot = await ownedChatbot(env, user.id, chatbotId);
   if (!bot) return redirect("/dashboard?error=" + encodeURIComponent("Chatbot not found."));
-  return htmlResponse(analyticsPage(bot, await analyticsData(env, chatbotId)));
+  const range = analyticsRange(new URL(request.url));
+  return htmlResponse(analyticsPage(bot, await analyticsData(env, chatbotId, range), range));
 }
 __name(showAnalytics, "showAnalytics");
+async function streamAnalytics(request, env, chatbotId) {
+  const user = await currentUser(request, env);
+  if (!user) return new Response("Unauthorized", { status: 401 });
+  const bot = await ownedChatbot(env, user.id, chatbotId);
+  if (!bot) return new Response("Not found", { status: 404 });
+  await ensureAnalyticsTables(env);
+  const encoder = new TextEncoder();
+  const readTs = async () => {
+    try {
+      return Number((await env.DB.prepare("SELECT ts FROM analytics_pulse WHERE chatbot_id=?").bind(chatbotId).first())?.ts || 0);
+    } catch {
+      return 0;
+    }
+  };
+  const stream = new ReadableStream({
+    async start(controller) {
+      let last = await readTs();
+      try {
+        controller.enqueue(encoder.encode("retry: 1000\n\nevent: ready\ndata: 1\n\n"));
+        for (let i = 0; i < 38; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          const ts = await readTs();
+          if (ts !== last) {
+            last = ts;
+            controller.enqueue(encoder.encode("event: tick\ndata: 1\n\n"));
+          } else if (i % 8 === 7) {
+            controller.enqueue(encoder.encode(": keep-alive\n\n"));
+          }
+        }
+        controller.close();
+      } catch {
+        try {
+          controller.close();
+        } catch {
+        }
+      }
+    }
+  });
+  return new Response(stream, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store, no-transform", "x-accel-buffering": "no", "x-content-type-options": "nosniff" } });
+}
+__name(streamAnalytics, "streamAnalytics");
 
 function leadsPage(bot, leads) {
   const rows = leads.length ? leads.map(
@@ -11377,11 +11519,6 @@ async function routeFiseRequest(request, env, url) {
           }
         });
       }
-      if (url.pathname === "/dashboard-analytics.js" && request.method === "GET") {
-        return new Response(`(()=>{const sel="#an-live-region";const tick=async()=>{if(document.hidden)return;const cur=document.querySelector(sel);if(!cur)return;try{const r=await fetch(location.pathname,{credentials:"same-origin",cache:"no-store"});if(!r.ok||r.redirected)return;const doc=new DOMParser().parseFromString(await r.text(),"text/html");const next=doc.querySelector(sel);if(next)cur.innerHTML=next.innerHTML}catch(e){}};setInterval(tick,15000);document.addEventListener("visibilitychange",tick)})();`, {
-          headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" }
-        });
-      }
       if (url.pathname === "/dashboard-progress.js" && request.method === "GET") {
         return new Response(dashboardProgressJavascript(), {
           headers: {
@@ -11674,6 +11811,9 @@ async function routeFiseRequest(request, env, url) {
           decodeURIComponent(greetingApiMatch[1])
         );
       const analyticsPageMatch = url.pathname.match(/^\/dashboard\/chatbots\/([^/]+)\/analytics$/);
+      const analyticsStreamMatch = url.pathname.match(/^\/dashboard\/chatbots\/([^/]+)\/analytics\/stream$/);
+      if (analyticsStreamMatch && request.method === "GET")
+        return streamAnalytics(request, env, decodeURIComponent(analyticsStreamMatch[1]));
       if (analyticsPageMatch && request.method === "GET")
         return showAnalytics(request, env, decodeURIComponent(analyticsPageMatch[1]));
       const leadsPageMatch = url.pathname.match(
