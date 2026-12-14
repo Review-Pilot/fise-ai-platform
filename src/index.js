@@ -1325,6 +1325,13 @@ var ChatModule = (() => {
         }
       }
     }
+    {
+      const sp = new URL(request.url).searchParams;
+      const vid = String(sp.get("visitor_id") || "").trim().slice(0, 160);
+      if (vid.length >= 12 && sp.get("preview") !== "1") {
+        await recordWidgetEvent(env, bot, "load", vid, String(sp.get("page_url") || ""));
+      }
+    }
     const fallbackQuestions = ui.widget_version === "2" ? await tailoredPopularQuestions2(env, bot) : ["What do you offer?", "Plans and pricing", "How does it work?", "Who is it for?"];
     return json2({
       name: bot.name,
@@ -1351,6 +1358,40 @@ var ChatModule = (() => {
     }, 200, corsHeaders(auth.origin));
   }
   __name(configResponse, "configResponse");
+  let widgetEventsReady = false;
+  async function recordWidgetEvent(env, bot, type, visitorId, pageUrl) {
+    try {
+      if (!widgetEventsReady) {
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS widget_events (id TEXT PRIMARY KEY,chatbot_id TEXT NOT NULL,visitor_hash TEXT NOT NULL,event_type TEXT NOT NULL,page_url TEXT,created_at TEXT NOT NULL)").run();
+        await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_widget_events_bot_created ON widget_events(chatbot_id,event_type,created_at)").run();
+        widgetEventsReady = true;
+      }
+      const visitorHash = await sha256(`${bot.id}|${visitorId}`);
+      await env.DB.prepare("INSERT INTO widget_events (id,chatbot_id,visitor_hash,event_type,page_url,created_at) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), bot.id, visitorHash, type, String(pageUrl || "").slice(0, 500), (/* @__PURE__ */ new Date()).toISOString()).run();
+    } catch (error) {
+      console.warn("widget event not recorded", error?.message || error);
+    }
+  }
+  __name(recordWidgetEvent, "recordWidgetEvent");
+  async function eventResponse(request, env) {
+    const key = new URL(request.url).searchParams.get("key") || "";
+    const bot = await botForKey(env, key);
+    if (!bot || bot.status !== "ready") return json2({ error: "Chatbot unavailable" }, 404);
+    const auth = authorizeBrowser(request, bot);
+    if (!auth.ok) return json2({ error: "This website is not allowed to use the chatbot" }, 403, corsHeaders(auth.origin));
+    if (Number(request.headers.get("content-length") || 0) > 4e3) return json2({ error: "Request too large" }, 413, corsHeaders(auth.origin));
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json2({ error: "Invalid JSON" }, 400, corsHeaders(auth.origin));
+    }
+    const visitorId = String(body.visitor_id || "").trim().slice(0, 160);
+    if (body.type !== "open" || visitorId.length < 12) return json2({ error: "Invalid event" }, 400, corsHeaders(auth.origin));
+    await recordWidgetEvent(env, bot, "open", visitorId, String(body.page_url || ""));
+    return json2({ ok: true }, 200, corsHeaders(auth.origin));
+  }
+  __name(eventResponse, "eventResponse");
   function affirmative(value) {
     return /^(?:yes|yes please|yeah|yep|sure|ok|okay|please|that would be great|i do|i would)$/i.test(String(value || "").trim());
   }
@@ -1973,7 +2014,7 @@ Date: ${lead.created_at}`
 
   if (configOverride) { mount(configOverride); return; }
 
-  fetch(api + "/api/widget/config?key=" + encodeURIComponent(key), { mode: "cors" })
+  fetch(api + "/api/widget/config?key=" + encodeURIComponent(key) + "&visitor_id=" + encodeURIComponent(visitor) + "&page_url=" + encodeURIComponent(location.href.slice(0, 500)) + (script.dataset.preview === "1" ? "&preview=1" : ""), { mode: "cors" })
     .then((response) => response.ok ? response.json() : Promise.reject(new Error("Unavailable")))
     .then((config) => mount(config))
     .catch((error) => console.warn("Fise widget:", error.message));
@@ -2111,7 +2152,7 @@ Date: ${lead.created_at}`
       button.onclick = () => showLeadForm(true); questionGrid.appendChild(button);
     }
 
-    launcher.onclick = () => { panel.classList.add("open"); callout.style.display = "none"; launcher.style.display = "none"; input.focus(); };
+    launcher.onclick = () => { panel.classList.add("open"); callout.style.display = "none"; launcher.style.display = "none"; input.focus(); if (!configOverride && script.dataset.preview !== "1") { try { fetch(api + "/api/widget/event?key=" + encodeURIComponent(key), { method: "POST", mode: "cors", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "open", visitor_id: visitor, page_url: location.href.slice(0, 500) }) }).catch(() => {}); } catch (e) {} } };
     close.onclick = () => { panel.classList.remove("open"); quickMenu.classList.remove("open"); launcher.style.display = "grid"; avoidObstacles(); };
     historyTrigger.onclick = () => { panel.classList.add("history"); quickMenu.classList.remove("open"); loadHistory(); };
     historyNew.onclick = () => { panel.classList.remove("history"); resetMessages(true); input.focus(); };
@@ -2384,7 +2425,7 @@ Date: ${lead.created_at}`
       mount(configOverride);
       return;
     }
-    fetch(api + "/api/widget/config?key=" + encodeURIComponent(key), { mode: "cors" }).then((response2) => response2.ok ? response2.json() : Promise.reject(new Error("Unavailable"))).then((config) => mount(config)).catch((error) => console.warn("Fise widget:", error.message));
+    fetch(api + "/api/widget/config?key=" + encodeURIComponent(key) + "&visitor_id=" + encodeURIComponent(visitor) + "&page_url=" + encodeURIComponent(location.href.slice(0, 500)) + (script.dataset.preview === "1" ? "&preview=1" : ""), { mode: "cors" }).then((response2) => response2.ok ? response2.json() : Promise.reject(new Error("Unavailable"))).then((config) => mount(config)).catch((error) => console.warn("Fise widget:", error.message));
     function mount(config) {
       const host = document.createElement("div");
       host.id = "fise-chat-widget";
@@ -2444,6 +2485,7 @@ Date: ${lead.created_at}`
       if (!previewMode && needsDailyIntro()) renderDailyIntro();
       else renderWelcome(false);
       launcher.onclick = () => {
+        if (!configOverride && !previewMode) { try { fetch(api + "/api/widget/event?key=" + encodeURIComponent(key), { method: "POST", mode: "cors", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "open", visitor_id: visitor, page_url: location.href.slice(0, 500) }) }).catch(() => {}); } catch (e) {} }
         panel.classList.add("open");
         callout.style.display = "none";
         launcher.style.display = "none";
@@ -3190,6 +3232,7 @@ Date: ${lead.created_at}`
     if (url.pathname === "/api/widget/file" && request.method === "POST") return uploadFileResponse(request, env);
     if (url.pathname === "/api/widget/transcribe" && request.method === "POST") return transcribeResponse(request, env);
     if (url.pathname === "/api/widget/lead" && request.method === "POST") return leadResponse(request, env);
+    if (url.pathname === "/api/widget/event" && request.method === "POST") return eventResponse(request, env);
     return json2({ error: "Not found" }, 404);
   }
   __name(handleWidgetApi2, "handleWidgetApi");
@@ -7929,6 +7972,7 @@ __name(appHead, "appHead");
 var APP_ICONS = {
   overview: "M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 4v3h6V4z",
   settings: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h13M13 4v4M7 10v4M17 16v4",
+  analytics: "M4 20V10M10 20V4M16 20v-8M22 20H2",
   leads: "M16 8a4 4 0 11-8 0 4 4 0 018 0zM4 21a8 8 0 0116 0",
   preview: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z",
   help: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9a2.5 2.5 0 114.3 1.7c-.8.8-1.8 1.3-1.8 2.3M12 17h.01",
@@ -7944,7 +7988,7 @@ function appIcon(name) {
 __name(appIcon, "appIcon");
 function dashboardAppShell(title, body, options = {}) {
   const active = options.active || "overview";
-  const botMatch = String(body).match(/\/dashboard\/chatbots\/([^/"?#\s]+)\/(?:settings|leads)/);
+  const botMatch = String(body).match(/\/dashboard\/chatbots\/([^/"?#\s]+)\/(?:settings|leads|analytics)/);
   const keyMatch = String(body).match(/\/widget\/test\?key=([^"&\s]+)/) || String(body).match(/<!--preview-key:([^\s>]+)-->/);
   const botId = botMatch ? botMatch[1] : "";
   const link = (key, href, label, extra = "") => `<a class="app-nav-link${active === key ? " is-active" : ""}" href="${href}"${active === key ? ' aria-current="page"' : ""}${extra}>${appIcon(key)}<span>${label}</span></a>`;
@@ -7957,6 +8001,7 @@ function dashboardAppShell(title, body, options = {}) {
   ].join("") : [
     link("overview", "/dashboard", "Overview"),
     botId ? link("settings", `/dashboard/chatbots/${botId}/settings`, "Customise") : "",
+    botId ? link("analytics", `/dashboard/chatbots/${botId}/analytics`, "Analytics") : "",
     botId ? link("leads", `/dashboard/chatbots/${botId}/leads`, "Leads") : "",
     keyMatch ? link("preview", `/widget/test?key=${keyMatch[1]}`, "Live preview") : "",
     link("help", "/help", "Help centre")
@@ -8040,6 +8085,9 @@ function documentPage(title, body) {
   if (heading.startsWith("Customize ")) {
     const content = String(body).replace('<main class="wrap">', '<main class="wrap chatbot-settings-page">').replace('class="btn"\n          href="/widget/test?', 'class="btn settings-preview-button"\n          href="/widget/test?').replace('/leads"\n          >View leads</a\n        >\n      </div>', '/leads"\n          >View leads</a\n        ><button class="btn settings-save-top" type="submit" form="chatbot-settings-form">Save changes</button>\n      </div>').replace('<form\n        method="post"\n        action="/api/chatbots/', '<form\n        id="chatbot-settings-form"\n        data-track-changes\n        method="post"\n        action="/api/chatbots/').replace(/\s*<section class="setting-section full save-bar">[\s\S]*?<\/section>/, "");
     return dashboardAppShell(title, content, { active: "settings" });
+  }
+  if (heading.startsWith("Analytics for ")) {
+    return dashboardAppShell(title, body, { active: "analytics" });
   }
   if (heading.startsWith("Leads for ")) {
     const content = String(body).replace('<main class="wrap">', '<main class="wrap leads-page">').replace('class="btn"\n          href="/api/chatbots/', 'class="btn leads-download"\n          href="/api/chatbots/');
@@ -8549,6 +8597,7 @@ function dashboardPage(user, chatbots, platformOrigin, message = "", isError = f
                   <div class="dash-action-grid">
                     <a href="/dashboard/chatbots/${encodeURIComponent(bot.id)}/settings"><span><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h13M21 18h-1"/><circle cx="13" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span><strong>Customise chatbot</strong><small>Voice, appearance and behaviour</small><b>↗</b></a>
                     <a href="/widget/test?key=${encodeURIComponent(bot.public_key)}"><span><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span><strong>Open live preview</strong><small>Test the current experience</small><b>↗</b></a>
+                    <a href="/dashboard/chatbots/${encodeURIComponent(bot.id)}/analytics"><span><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><strong>View analytics</strong><small>Visitors, opens and top questions</small><b>↗</b></a>
                     <a href="/dashboard/chatbots/${encodeURIComponent(bot.id)}/leads"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M6 20v-1.5A5.5 5.5 0 0 1 11.5 13h1A5.5 5.5 0 0 1 18 18.5V20"/></svg></span><strong>View captured leads</strong><small>Review your latest enquiries</small><b>↗</b></a>
                     <a href="#technical-info-${escapeHtml(bot.id)}" data-technical-toggle="technical-info-${escapeHtml(bot.id)}"><span><svg viewBox="0 0 24 24"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg></span><strong>Installation &amp; technical info</strong><small>Embed and configuration guidance</small><b>⌄</b></a>
                   </div>
@@ -10644,6 +10693,139 @@ async function updateChatbotSettings(request, env, chatbotId) {
   );
 }
 __name(updateChatbotSettings, "updateChatbotSettings");
+var ANALYTICS_DAYS = 30;
+var ANALYTICS_UNANSWERED_SQL = "(lower(a.content) LIKE '%unable to help%' OR lower(a.content) LIKE '%unable to assist%' OR lower(a.content) LIKE '%contact our support team%' OR lower(a.content) LIKE '%connect you with our support team%')";
+async function analyticsData(env, chatbotId) {
+  const since = new Date(Date.now() - ANALYTICS_DAYS * 864e5).toISOString();
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS widget_events (id TEXT PRIMARY KEY,chatbot_id TEXT NOT NULL,visitor_hash TEXT NOT NULL,event_type TEXT NOT NULL,page_url TEXT,created_at TEXT NOT NULL)").run();
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_widget_events_bot_created ON widget_events(chatbot_id,event_type,created_at)").run();
+  } catch {
+  }
+  const one = async (sql, ...binds) => {
+    try {
+      return (await env.DB.prepare(sql).bind(...binds).first()) || {};
+    } catch {
+      return {};
+    }
+  };
+  const many = async (sql, ...binds) => {
+    try {
+      return (await env.DB.prepare(sql).bind(...binds).all()).results || [];
+    } catch {
+      return [];
+    }
+  };
+  const loads = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='load' AND created_at>=?) AS page_loads,
+      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND created_at>=?
+        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=?)) AS visitors`, chatbotId, since, chatbotId, since, chatbotId, since);
+  const opens = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=?) AS opens,
+      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=?
+        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=?)) AS openers`, chatbotId, since, chatbotId, since, chatbotId, since);
+  const askers = await one(`SELECT COUNT(*) AS asked, COALESCE(SUM(CASE WHEN n>=2 THEN 1 ELSE 0 END),0) AS multi FROM (
+      SELECT c.visitor_id_hash AS v, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? GROUP BY c.visitor_id_hash)`, chatbotId, since);
+  const convo = await one(`SELECT COUNT(DISTINCT c.id) AS conversations, COUNT(m.id) AS questions FROM conversations c JOIN messages m ON m.conversation_id=c.id AND m.role='user'
+      WHERE c.chatbot_id=? AND m.created_at>=?`, chatbotId, since);
+  const leads = await one("SELECT COUNT(*) AS total FROM leads WHERE chatbot_id=? AND created_at>=?", chatbotId, since);
+  const topQuestions = await many(`SELECT lower(trim(m.content)) AS q, MIN(m.content) AS sample, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND length(trim(m.content))>0 GROUP BY q ORDER BY n DESC, MAX(m.created_at) DESC LIMIT 10`, chatbotId, since);
+  const unanswered = await many(`SELECT lower(trim(u.content)) AS q, MIN(u.content) AS sample, COUNT(*) AS n FROM messages a
+      JOIN conversations c ON c.id=a.conversation_id
+      JOIN messages u ON u.id=(SELECT id FROM messages WHERE conversation_id=a.conversation_id AND role='user' AND created_at<=a.created_at ORDER BY created_at DESC LIMIT 1)
+      WHERE c.chatbot_id=? AND a.role='assistant' AND a.created_at>=? AND ${ANALYTICS_UNANSWERED_SQL} GROUP BY q ORDER BY n DESC LIMIT 8`, chatbotId, since);
+  const hours = await many(`SELECT CAST(strftime('%H', datetime(m.created_at,'+2 hours')) AS INTEGER) AS h, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? GROUP BY h`, chatbotId, since);
+  const weekdays = await many(`SELECT CAST(strftime('%w', datetime(m.created_at,'+2 hours')) AS INTEGER) AS d, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? GROUP BY d`, chatbotId, since);
+  const pages = await many(`SELECT page_url, COUNT(*) AS n FROM conversations WHERE chatbot_id=? AND created_at>=? AND page_url IS NOT NULL AND page_url<>'' GROUP BY page_url ORDER BY n DESC LIMIT 5`, chatbotId, since);
+  const trackingStart = await one("SELECT MIN(created_at) AS first FROM widget_events WHERE chatbot_id=?", chatbotId);
+  return { loads, opens, askers, convo, leads, topQuestions, unanswered, hours, weekdays, pages, trackingStart: trackingStart.first || "" };
+}
+__name(analyticsData, "analyticsData");
+function analyticsPage(bot, d) {
+  const num = (v) => Number(v || 0);
+  const fmt = (v) => num(v).toLocaleString("en-ZA");
+  const pct = (a, b) => num(b) > 0 ? `${Math.round(num(a) / num(b) * 1e3) / 10}%` : "—";
+  const visitors = num(d.loads.visitors);
+  const openers = num(d.opens.openers);
+  const asked = num(d.askers.asked);
+  const multi = num(d.askers.multi);
+  const leadCount = num(d.leads.total);
+  const conversations = num(d.convo.conversations);
+  const avgQuestions = conversations ? (num(d.convo.questions) / conversations).toFixed(1) : "—";
+  const tile = (label, value, sub) => `<div class="an-tile"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(sub)}</small></div>`;
+  const tiles = [
+    tile("Site visitors", fmt(visitors), `${fmt(d.loads.page_loads)} page loads`),
+    tile("Opened the chatbot", fmt(openers), `${pct(openers, visitors)} of visitors`),
+    tile("Asked a question", fmt(asked), `${pct(asked, visitors)} of visitors`),
+    tile("Asked 2+ questions", fmt(multi), `${pct(multi, asked)} of those who asked`),
+    tile("Leads captured", fmt(leadCount), `${pct(leadCount, asked)} of people who asked`),
+    tile("Conversations", fmt(conversations), `${avgQuestions} questions each on average`)
+  ].join("");
+  const funnelRows = [["Visited your site", visitors], ["Opened the chatbot", openers], ["Asked a question", asked], ["Asked 2+ questions", multi], ["Left their details", leadCount]];
+  const funnelMax = Math.max(1, ...funnelRows.map((r) => r[1]));
+  const funnel = funnelRows.map(([label, value]) => `<div class="an-bar"><span class="an-bar-label">${escapeHtml(label)}</span><span class="an-bar-track"><i style="width:${Math.max(value ? 2 : 0, Math.round(value / funnelMax * 100))}%"></i></span><b>${fmt(value)}</b></div>`).join("");
+  const questionList = (rows, emptyText) => rows.length ? `<ol class="an-list">${rows.map((r) => `<li><span>${escapeHtml(String(r.sample || r.q).slice(0, 160))}</span><b>${fmt(r.n)}×</b></li>`).join("")}</ol>` : `<p class="an-empty">${escapeHtml(emptyText)}</p>`;
+  const hourMap = new Map(d.hours.map((r) => [num(r.h), num(r.n)]));
+  const hourMax = Math.max(1, ...hourMap.values());
+  const hourBars = Array.from({ length: 24 }, (_, h) => {
+    const n = hourMap.get(h) || 0;
+    return `<div class="an-col" title="${String(h).padStart(2, "0")}:00 · ${n} questions"><i style="height:${Math.round(n / hourMax * 100)}%"></i><span>${h % 6 === 0 ? String(h).padStart(2, "0") : ""}</span></div>`;
+  }).join("");
+  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const dayMap = new Map(d.weekdays.map((r) => [num(r.d), num(r.n)]));
+  const dayMax = Math.max(1, ...dayMap.values());
+  const dayBars = [1, 2, 3, 4, 5, 6, 0].map((i) => {
+    const n = dayMap.get(i) || 0;
+    return `<div class="an-col" title="${dayNames[i]} · ${n} questions"><i style="height:${Math.round(n / dayMax * 100)}%"></i><span>${dayNames[i]}</span></div>`;
+  }).join("");
+  const peakHour = [...hourMap.entries()].sort((a, b) => b[1] - a[1])[0];
+  const peakDay = [...dayMap.entries()].sort((a, b) => b[1] - a[1])[0];
+  const peak = peakHour && peakHour[1] > 0 ? `Busiest time: ${dayNames[peakDay[0]]}s, around ${String(peakHour[0]).padStart(2, "0")}:00 (South African time).` : "No questions yet.";
+  const pagesList = d.pages.length ? `<ol class="an-list">${d.pages.map((r) => `<li><span>${escapeHtml(String(r.page_url).replace(/^https?:\/\//, "").slice(0, 90))}</span><b>${fmt(r.n)}</b></li>`).join("")}</ol>` : `<p class="an-empty">No conversations yet.</p>`;
+  const tracking = d.trackingStart ? `Visitor and open tracking started ${escapeHtml(new Date(d.trackingStart).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "long", year: "numeric" }))}; earlier days only include questions and leads.` : "Visitor and open tracking starts as soon as your chatbot is on a live website and visitors load the page. Previews inside the dashboard are not counted.";
+  const style = `<style>
+    .an-wrap{display:grid;gap:18px}.an-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+    .an-tile{display:grid;gap:4px;padding:16px 18px;border:1px solid var(--g200,#e5e5e5);border-radius:14px;background:#fff}
+    .an-tile span{font-size:13px;color:var(--g500,#737373)}.an-tile strong{font-size:30px;letter-spacing:-.03em;font-weight:600;line-height:1.1}.an-tile small{font-size:12.5px;color:var(--g600,#525252)}
+    .an-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
+    .an-card{padding:20px 22px;border:1px solid var(--g200,#e5e5e5);border-radius:16px;background:#fff}.an-card h2{margin:0 0 4px;font-size:16px;font-weight:600}.an-card>p{margin:0 0 14px;font-size:13px;color:var(--g500,#737373)}
+    .an-bar{display:grid;grid-template-columns:150px 1fr 52px;align-items:center;gap:10px;margin:10px 0;font-size:13.5px}.an-bar b{text-align:right}
+    .an-bar-track{height:12px;border-radius:99px;background:var(--g100,#f2f2f2);overflow:hidden}.an-bar-track i{display:block;height:100%;border-radius:99px;background:var(--ink,#0a0a0a)}
+    .an-list{margin:0;padding:0;list-style:none;display:grid;gap:2px}.an-list li{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--g100,#f2f2f2);font-size:14px}.an-list li:first-child{border-top:0}.an-list li span{overflow-wrap:anywhere}.an-list b{white-space:nowrap;color:var(--g600,#525252)}
+    .an-cols{display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:6px}.an-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}.an-col i{display:block;width:100%;min-height:2px;border-radius:4px 4px 0 0;background:var(--ink,#0a0a0a)}.an-col span{font-size:10.5px;color:var(--g500,#737373);height:14px;margin-top:4px}
+    .an-live{margin:0 0 12px;font-size:13px;color:var(--g500,#737373);display:flex;align-items:center;gap:8px}.an-live i{width:8px;height:8px;border-radius:50%;background:#16a34a;animation:anpulse 1.6s infinite}@keyframes anpulse{50%{opacity:.35}}
+    .an-empty{margin:0;color:var(--g500,#737373);font-size:14px}.an-note{font-size:12.5px;color:var(--g500,#737373)}
+    @media(max-width:560px){.an-bar{grid-template-columns:110px 1fr 44px}}
+  </style>`;
+  return documentPage(`Analytics for ${bot.name}`, `<!--preview-key:${encodeURIComponent(bot.public_key || "")}--><!--/dashboard/chatbots/${encodeURIComponent(bot.id)}/analytics--> <main class="wrap analytics-page">${style}
+    <div class="dashboard-head"><div><div class="eyebrow">Last ${ANALYTICS_DAYS} days</div><h1>${escapeHtml(bot.name)} analytics</h1>
+    <p class="muted">See who visits your site, who talks to your chatbot and what they want to know.</p></div><a class="btn ghost" href="/dashboard">Back to dashboard</a></div>
+    <p class="an-live"><i></i>Live · updates every 15 seconds</p>
+    <div class="an-wrap" id="an-live-region">
+      <div class="an-tiles">${tiles}</div>
+      <div class="an-grid">
+        <section class="an-card"><h2>Visitor funnel</h2><p>How visitors move from your page to a lead.</p>${funnel}</section>
+        <section class="an-card"><h2>Most asked questions</h2><p>What visitors ask most often.</p>${questionList(d.topQuestions, "No questions asked yet.")}</section>
+        <section class="an-card"><h2>Questions the chatbot couldn't answer</h2><p>Add this information to your chatbot to improve it.</p>${questionList(d.unanswered, "Nothing unanswered. The chatbot has coped with every question so far.")}</section>
+        <section class="an-card"><h2>Busiest hours</h2><p>${escapeHtml(peak)}</p><div class="an-cols">${hourBars}</div></section>
+        <section class="an-card"><h2>Busiest days</h2><p>Questions by day of the week.</p><div class="an-cols">${dayBars}</div></section>
+        <section class="an-card"><h2>Pages with the most chats</h2><p>Where conversations start.</p>${pagesList}</section>
+      </div>
+      <p class="an-note">${tracking} Visitors are counted per browser, so someone who clears their browser data may be counted twice.</p>
+    </div><script src="/dashboard-analytics.js" defer></script></main>`);
+}
+__name(analyticsPage, "analyticsPage");
+async function showAnalytics(request, env, chatbotId) {
+  const user = await currentUser(request, env);
+  if (!user) return redirect("/login");
+  const bot = await ownedChatbot(env, user.id, chatbotId);
+  if (!bot) return redirect("/dashboard?error=" + encodeURIComponent("Chatbot not found."));
+  return htmlResponse(analyticsPage(bot, await analyticsData(env, chatbotId)));
+}
+__name(showAnalytics, "showAnalytics");
+
 function leadsPage(bot, leads) {
   const rows = leads.length ? leads.map(
     (lead) => html` <tr>
@@ -11195,6 +11377,11 @@ async function routeFiseRequest(request, env, url) {
           }
         });
       }
+      if (url.pathname === "/dashboard-analytics.js" && request.method === "GET") {
+        return new Response(`(()=>{const sel="#an-live-region";const tick=async()=>{if(document.hidden)return;const cur=document.querySelector(sel);if(!cur)return;try{const r=await fetch(location.pathname,{credentials:"same-origin",cache:"no-store"});if(!r.ok||r.redirected)return;const doc=new DOMParser().parseFromString(await r.text(),"text/html");const next=doc.querySelector(sel);if(next)cur.innerHTML=next.innerHTML}catch(e){}};setInterval(tick,15000);document.addEventListener("visibilitychange",tick)})();`, {
+          headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" }
+        });
+      }
       if (url.pathname === "/dashboard-progress.js" && request.method === "GET") {
         return new Response(dashboardProgressJavascript(), {
           headers: {
@@ -11486,6 +11673,9 @@ async function routeFiseRequest(request, env, url) {
           env,
           decodeURIComponent(greetingApiMatch[1])
         );
+      const analyticsPageMatch = url.pathname.match(/^\/dashboard\/chatbots\/([^/]+)\/analytics$/);
+      if (analyticsPageMatch && request.method === "GET")
+        return showAnalytics(request, env, decodeURIComponent(analyticsPageMatch[1]));
       const leadsPageMatch = url.pathname.match(
         /^\/dashboard\/chatbots\/([^/]+)\/leads$/
       );
