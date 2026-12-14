@@ -2057,7 +2057,7 @@ Date: ${lead.created_at}`
       "💡", "🚀", "📞", "📅", "📍", "✉️", "📎", "🛒"
     ].map((emoji) => `<button type="button" data-emoji="${emoji}" aria-label="Add ${emoji}">${emoji}</button>`).join("");
 
-    const CHAT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10A3.5 3.5 0 0 1 20.5 7v6.5A3.5 3.5 0 0 1 17 17h-3.2L12 20.5 10.2 17H7a3.5 3.5 0 0 1-3.5-3.5V7A3.5 3.5 0 0 1 7 3.5Z"/><path d="M9 8.4v1.6M15 8.4v1.6M8.6 12.6c1 1 2.2 1.4 3.4 1.4s2.4-.4 3.4-1.4"/></svg>';
+    const CHAT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 16H5.8a2.3 2.3 0 0 1-2.3-2.3V5.8a2.3 2.3 0 0 1 2.3-2.3h12.4a2.3 2.3 0 0 1 2.3 2.3v7.9a2.3 2.3 0 0 1-2.3 2.3h-5.6l-2 3.9"/><circle cx="9" cy="8.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="8.6" r="1.1" fill="currentColor" stroke="none"/><path d="M8.2 11.4c1 1.3 2.3 1.9 3.8 1.9s2.8-.6 3.8-1.9"/></svg>';
     const CLASSIC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="13" rx="3"/><path d="M8 17.5 5 20v-3M8 9.5h8M8 13h5"/></svg>';
     const launcherIcon = luminance < 0.2 ? "#ffffff" : "#0a0a0a";
     const roundLauncher = config.launcher_style !== "classic";
@@ -2071,7 +2071,7 @@ Date: ${lead.created_at}`
         .callout{font-size:12.5px}
         .launcher{position:fixed;right:20px;bottom:20px;z-index:2147483001;width:var(--lsz);height:var(--lsz);display:grid;place-items:center;padding:0;border:0;border-radius:${roundLauncher ? "50%" : "30%"};color:${roundLauncher ? launcherIcon : "#fff"};background:${colour};box-shadow:0 6px 18px rgba(10,10,10,.24);cursor:pointer;transition:transform .18s,box-shadow .18s}
         .launcher:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 9px 22px rgba(10,10,10,.28)}
-        .launcher svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:${roundLauncher ? 1.9 : 2.3};stroke-linecap:round;stroke-linejoin:round}
+        .launcher svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:${roundLauncher ? 1.8 : 2.3};stroke-linecap:round;stroke-linejoin:round}
         .launcher:hover{transform:translateY(-3px) scale(1.025);box-shadow:0 22px 48px ${colour}65,0 8px 20px rgba(10,10,10,.2)}
         .launcher svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
         .panel{position:fixed;z-index:2147483002;display:none;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden;border:1px solid rgba(214,214,214,.9);border-radius:24px;background:#fff;box-shadow:0 34px 95px rgba(10,10,10,.3);transition:width .2s,height .2s,inset .2s}
