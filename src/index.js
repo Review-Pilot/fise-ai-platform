@@ -2078,7 +2078,7 @@ Date: ${lead.created_at}`
         .panel{position:fixed;z-index:2147483002;display:none;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden;border:1px solid rgba(214,214,214,.9);border-radius:24px;background:#fff;box-shadow:0 34px 95px rgba(10,10,10,.3);transition:width .2s,height .2s,inset .2s}
         .panel>*{min-width:0;max-width:100%}
         .panel.open{display:grid}.panel.standard{right:18px;bottom:18px;width:min(340px,calc(100vw - 36px));height:min(540px,calc(100dvh - 36px));max-height:calc(100vh - 36px)}
-        .panel.large{left:auto;top:auto;right:18px;bottom:18px;width:min(600px,calc(100vw - 36px));height:min(740px,calc(100dvh - 36px));max-height:calc(100vh - 36px);transform:none}
+        .panel.large{left:50%;top:50%;right:auto;bottom:auto;width:min(940px,calc(100vw - 40px));height:min(800px,calc(100dvh - 40px));max-height:calc(100vh - 40px);transform:translate(-50%,-50%)}.panel.large .messages,.panel.large .composer-wrap,.panel.large .questions{width:min(100%,760px);margin-left:auto;margin-right:auto}
         .panel.fullscreen{inset:12px;width:auto;height:auto;border-radius:20px}.panel.fullscreen .messages,.panel.fullscreen .composer-wrap,.panel.fullscreen .questions{width:min(100%,760px);margin-left:auto;margin-right:auto}
         .head{position:relative;display:block;min-height:112px;padding:0 52px;color:${headerText};background:${headerBackground};box-shadow:inset 0 -1px rgba(0,0,0,.1)}
         .head:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:${patternIntensity / 100};background-image:${pattern};background-size:30px 30px}
