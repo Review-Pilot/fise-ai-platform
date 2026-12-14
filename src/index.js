@@ -3239,7 +3239,7 @@ Date: ${lead.created_at}`
     return new Response(widgetJavascript(), {
       headers: {
         "content-type": "application/javascript; charset=utf-8",
-        "cache-control": "public, max-age=3600, stale-while-revalidate=600",
+        "cache-control": "public, max-age=120, stale-while-revalidate=60",
         "access-control-allow-origin": "*",
         "x-content-type-options": "nosniff"
       }
