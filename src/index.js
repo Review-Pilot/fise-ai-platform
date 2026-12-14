@@ -10697,6 +10697,11 @@ var ANALYTICS_DAYS = 30;
 var ANALYTICS_UNANSWERED_SQL = "(lower(a.content) LIKE '%unable to help%' OR lower(a.content) LIKE '%unable to assist%' OR lower(a.content) LIKE '%contact our support team%' OR lower(a.content) LIKE '%connect you with our support team%')";
 async function analyticsData(env, chatbotId) {
   const since = new Date(Date.now() - ANALYTICS_DAYS * 864e5).toISOString();
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS widget_events (id TEXT PRIMARY KEY,chatbot_id TEXT NOT NULL,visitor_hash TEXT NOT NULL,event_type TEXT NOT NULL,page_url TEXT,created_at TEXT NOT NULL)").run();
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_widget_events_bot_created ON widget_events(chatbot_id,event_type,created_at)").run();
+  } catch {
+  }
   const one = async (sql, ...binds) => {
     try {
       return (await env.DB.prepare(sql).bind(...binds).first()) || {};
@@ -10711,8 +10716,12 @@ async function analyticsData(env, chatbotId) {
       return [];
     }
   };
-  const loads = await one("SELECT COUNT(*) AS page_loads, COUNT(DISTINCT visitor_hash) AS visitors FROM widget_events WHERE chatbot_id=? AND event_type='load' AND created_at>=?", chatbotId, since);
-  const opens = await one("SELECT COUNT(*) AS opens, COUNT(DISTINCT visitor_hash) AS openers FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=?", chatbotId, since);
+  const loads = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='load' AND created_at>=?) AS page_loads,
+      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND created_at>=?
+        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=?)) AS visitors`, chatbotId, since, chatbotId, since, chatbotId, since);
+  const opens = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=?) AS opens,
+      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=?
+        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=?)) AS openers`, chatbotId, since, chatbotId, since, chatbotId, since);
   const askers = await one(`SELECT COUNT(*) AS asked, COALESCE(SUM(CASE WHEN n>=2 THEN 1 ELSE 0 END),0) AS multi FROM (
       SELECT c.visitor_id_hash AS v, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
       WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? GROUP BY c.visitor_id_hash)`, chatbotId, since);
@@ -10786,13 +10795,15 @@ function analyticsPage(bot, d) {
     .an-bar-track{height:12px;border-radius:99px;background:var(--g100,#f2f2f2);overflow:hidden}.an-bar-track i{display:block;height:100%;border-radius:99px;background:var(--ink,#0a0a0a)}
     .an-list{margin:0;padding:0;list-style:none;display:grid;gap:2px}.an-list li{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--g100,#f2f2f2);font-size:14px}.an-list li:first-child{border-top:0}.an-list li span{overflow-wrap:anywhere}.an-list b{white-space:nowrap;color:var(--g600,#525252)}
     .an-cols{display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:6px}.an-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}.an-col i{display:block;width:100%;min-height:2px;border-radius:4px 4px 0 0;background:var(--ink,#0a0a0a)}.an-col span{font-size:10.5px;color:var(--g500,#737373);height:14px;margin-top:4px}
+    .an-live{margin:0 0 12px;font-size:13px;color:var(--g500,#737373);display:flex;align-items:center;gap:8px}.an-live i{width:8px;height:8px;border-radius:50%;background:#16a34a;animation:anpulse 1.6s infinite}@keyframes anpulse{50%{opacity:.35}}
     .an-empty{margin:0;color:var(--g500,#737373);font-size:14px}.an-note{font-size:12.5px;color:var(--g500,#737373)}
     @media(max-width:560px){.an-bar{grid-template-columns:110px 1fr 44px}}
   </style>`;
   return documentPage(`Analytics for ${bot.name}`, `<!--preview-key:${encodeURIComponent(bot.public_key || "")}--><!--/dashboard/chatbots/${encodeURIComponent(bot.id)}/analytics--> <main class="wrap analytics-page">${style}
     <div class="dashboard-head"><div><div class="eyebrow">Last ${ANALYTICS_DAYS} days</div><h1>${escapeHtml(bot.name)} analytics</h1>
     <p class="muted">See who visits your site, who talks to your chatbot and what they want to know.</p></div><a class="btn ghost" href="/dashboard">Back to dashboard</a></div>
-    <div class="an-wrap">
+    <p class="an-live"><i></i>Live · updates every 15 seconds</p>
+    <div class="an-wrap" id="an-live-region">
       <div class="an-tiles">${tiles}</div>
       <div class="an-grid">
         <section class="an-card"><h2>Visitor funnel</h2><p>How visitors move from your page to a lead.</p>${funnel}</section>
@@ -10803,7 +10814,7 @@ function analyticsPage(bot, d) {
         <section class="an-card"><h2>Pages with the most chats</h2><p>Where conversations start.</p>${pagesList}</section>
       </div>
       <p class="an-note">${tracking} Visitors are counted per browser, so someone who clears their browser data may be counted twice.</p>
-    </div></main>`);
+    </div><script src="/dashboard-analytics.js" defer></script></main>`);
 }
 __name(analyticsPage, "analyticsPage");
 async function showAnalytics(request, env, chatbotId) {
@@ -11364,6 +11375,11 @@ async function routeFiseRequest(request, env, url) {
             "cache-control": "no-store",
             "x-content-type-options": "nosniff"
           }
+        });
+      }
+      if (url.pathname === "/dashboard-analytics.js" && request.method === "GET") {
+        return new Response(`(()=>{const sel="#an-live-region";const tick=async()=>{if(document.hidden)return;const cur=document.querySelector(sel);if(!cur)return;try{const r=await fetch(location.pathname,{credentials:"same-origin",cache:"no-store"});if(!r.ok||r.redirected)return;const doc=new DOMParser().parseFromString(await r.text(),"text/html");const next=doc.querySelector(sel);if(next)cur.innerHTML=next.innerHTML}catch(e){}};setInterval(tick,15000);document.addEventListener("visibilitychange",tick)})();`, {
+          headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" }
         });
       }
       if (url.pathname === "/dashboard-progress.js" && request.method === "GET") {
