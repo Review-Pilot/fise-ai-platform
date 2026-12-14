@@ -2100,6 +2100,7 @@ Date: ${lead.created_at}`
         .messages,.history-view{grid-area:2/1}.composer-wrap{grid-area:3/1}
         .questions{width:min(calc(100% - 24px),560px);margin:0 auto 10px;padding:12px 0 4px;border:0;box-shadow:none;background:transparent}
         .panel.started .questions,.panel.history .questions{display:none}
+        .history-view{overflow-x:hidden}.history-item{overflow:hidden;gap:10px}.history-copy{flex:1 1 auto;min-width:0;max-width:100%}.history-first,.history-date{display:block;max-width:100%}.history-first{white-space:normal;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}.history-date{margin-top:4px}.history-arrow{flex:0 0 auto}
       </style>
       <div class="callout"${config.show_help_bubble === true ? "" : ' style="display:none"'}>Need help with anything? 👋</div>
       <button class="launcher" type="button" aria-label="Open chat">${config.launcher_style === "classic" ? CLASSIC_ICON : LAUNCH_ICON}</button>
@@ -3124,7 +3125,9 @@ Date: ${lead.created_at}`
     if (!host || !launcher || typeof document.elementsFromPoint !== "function") return () => {};
     const GAP = 12, MAX_PASSES = 8, MAX_SHIFT = 0.55;
     const cache = new Map();
-    let timer = 0, poll = 0, observer = null, stopped = false;
+    let timer = 0, poll = 0, observer = null, stopped = false, lastBlocker = null;
+    const moved = new Set();
+    const MOVE_GAP = 12;
     const parentOf = (node) => {
       if (node.parentElement) return node.parentElement;
       const rootNode = node.getRootNode ? node.getRootNode() : null;
@@ -3171,7 +3174,7 @@ Date: ${lead.created_at}`
             let rect = fixed.getBoundingClientRect();
             if (!(rect.width * rect.height > 0)) rect = element.getBoundingClientRect();
             if (rect.width * rect.height > vw * vh * 0.5) continue;
-            if (best === null || rect.top < best) best = rect.top;
+            if (best === null || rect.top < best) { best = rect.top; lastBlocker = fixed; }
           }
         }
       }
@@ -3191,10 +3194,26 @@ Date: ${lead.created_at}`
       const size = launcher.offsetHeight || 70;
       const calloutGap = callout ? (parseFloat(getComputedStyle(callout).bottom) || base + 84) - base : 0;
       const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      lastBlocker = null;
+      for (const el of moved) { if (el.isConnected) el.style.setProperty("bottom", (base + size + MOVE_GAP) + "px", "important"); }
+      const tryMoveBlocker = () => {
+        const el = lastBlocker;
+        if (!el || el === host) return false;
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        if (cs.position !== "fixed" || !/px$/.test(cs.bottom) || r.width > 100 || r.height > 100 || r.width < 30) return false;
+        if (r.right < vw - 160) return false;
+        const target = base + size + MOVE_GAP;
+        if (target > vh * 0.5) return false;
+        if (!moved.has(el)) { moved.add(el); el.__fiseBottom = el.style.getPropertyValue("bottom"); el.__fiseBottomPri = el.style.getPropertyPriority("bottom"); }
+        el.style.setProperty("bottom", target + "px", "important");
+        return true;
+      };
       let bottom = base;
       for (let pass = 0; pass < MAX_PASSES; pass += 1) {
         const top = blockerTop(vw - right - size, vh - bottom - size, size, vw, vh);
         if (top === null) break;
+        if (pass === 0 && tryMoveBlocker()) { bottom = base; break; }
         const next = vh - top + GAP;
         if (next <= bottom) break;
         bottom = next;
