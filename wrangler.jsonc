@@ -8,6 +8,9 @@
     "binding": "ASSETS"
   },
   "compatibility_date": "2026-08-21",
+  "vars": {
+    "CHAT_MODEL": "gpt-5.4-mini"
+  },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
