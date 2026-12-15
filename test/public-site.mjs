@@ -81,30 +81,26 @@ async function pricingFor(country) {
   return { html, section, cards, cache: response.headers.get('cache-control') };
 }
 
-test('pricing shows five plans in the visitor\'s regional currency', async () => {
+test('pricing shows four plans in the visitor\'s regional currency', async () => {
   const za = await pricingFor('ZA');
-  assert.deepEqual(za.cards.map((c) => c.name), ['Free', 'Starter', 'Essential', 'Grow', 'Enterprise']);
-  assert.deepEqual(za.cards.map((c) => c.price), ['R0', 'R299', 'R1,499', 'R4,999', 'R19,999']);
+  assert.deepEqual(za.cards.map((c) => c.name), ['Free', 'Starter', 'Essential', 'Pro']);
+  assert.deepEqual(za.cards.map((c) => c.price), ['R0', 'R299', 'R1,499', 'R4,999']);
   assert.equal(za.cards[1].was, 'R799');
   assert.equal(za.cards.filter((c) => c.was).length, 1, 'only Starter shows a discount');
   assert.equal(za.cache, 'no-store', 'regional prices are never cached across regions');
   assert.doesNotMatch(za.section, /is-featured|fx-badge|fx-plan-blurb|Recommended|Popular|Annual|yearly/i);
   assert.match(za.section, /data-plans-carousel/);
   assert.doesNotMatch(za.section, /data-next|data-prev|fx-dot/, 'no arrows or counters');
-  const expected = { GB: ['£0', '£19.99', '£99', '£299', '£999', '£49'], DE: ['€0', '€19.99', '€99', '€299', '€999', '€49'], US: ['$0', '$19.99', '$99', '$299', '$999', '$49'], JP: ['$0', '$19.99', '$99', '$299', '$999', '$49'], '': ['$0', '$19.99', '$99', '$299', '$999', '$49'] };
+  const expected = { GB: ['£0', '£19.99', '£99', '£299', '£49'], DE: ['€0', '€19.99', '€99', '€299', '€49'], US: ['$0', '$19.99', '$99', '$299', '$49'], JP: ['$0', '$19.99', '$99', '$299', '$49'], '': ['$0', '$19.99', '$99', '$299', '$49'] };
   for (const [country, prices] of Object.entries(expected)) {
     const { cards } = await pricingFor(country);
     assert.deepEqual([...cards.map((c) => c.price), cards[1].was], prices, country || 'no region');
   }
   const [free, starter] = za.cards;
-  assert.match(free.html, /is-off/, 'Free has no website installation');
-  assert.doesNotMatch(starter.html, /is-off/, 'Starter has every Free feature plus installation');
-  // Tiers moved down one: Starter has the old Essential allowance, Essential the old Grow one, and so on.
   assert.match(free.html, />50 AI conversations/);
-  assert.match(starter.html, /250 AI conversations/);
-  assert.match(za.cards[2].html, /1,000 AI conversations[\s\S]*Export leads/);
-  assert.match(za.cards[3].html, /5,000 AI conversations[\s\S]*Export leads/);
-  assert.match(za.cards[4].html, /5,000 AI conversations[\s\S]*Pay as you go/);
+  assert.match(starter.html, /100 AI conversations/);
+  assert.match(za.cards[2].html, /500 AI conversations[\s\S]*Pay as you go[\s\S]*AI Analytics/);
+  assert.match(za.cards[3].html, /2,500 AI conversations[\s\S]*Pay as you go[\s\S]*AI Analytics/);
 });
 
 test('checkout page shows the regional price for every paid plan', async () => {

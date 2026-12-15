@@ -53,7 +53,7 @@ var HELP_MODULES = [
       { title: "Choosing the right plan", steps: [
         "Compare plans on the Pricing section of the homepage — each shows its monthly AI conversation allowance.",
         "The Free plan is a good way to test your chatbot before going live, but it doesn't include website installation.",
-        "Starter, Essential, Grow and Enterprise all include website installation, with increasing conversation allowances and lead tools.",
+        "Every plan includes website installation, with increasing conversation allowances.",
         "You can change plans at any time from My profile → Subscription."
       ]},
       { title: "Creating your first chatbot", steps: [
@@ -258,7 +258,7 @@ var HELP_MODULES = [
         "Review leads regularly to understand what visitors are asking for most."
       ]},
       { title: "Exporting leads to CSV", steps: [
-        "This feature is available on the Essential, Grow and Enterprise plans.",
+        "This feature is available on the Essential and Pro plans.",
         "Open your leads list and choose to export.",
         "The CSV file includes each lead's details and their original enquiry.",
         "Import it into your usual spreadsheet or CRM tool for further follow-up."
@@ -283,7 +283,7 @@ var HELP_MODULES = [
       ]},
       { title: "Using the testing plan feature", steps: [
         "During testing, you can apply any plan to your account from My profile → Subscription without being charged.",
-        "This lets you try Starter, Essential, Grow or Enterprise features before committing.",
+        "This lets you try Starter, Essential or Pro features before committing.",
         "Your selection applies immediately and can be changed as often as you like.",
         "This is a temporary testing feature and may not always be available."
       ]},
@@ -1000,10 +1000,11 @@ var FISE_WHATS_NEW = [
 ];
 var PLAN_CONVERSATION_LIMITS = Object.freeze({
   free: 50,
-  starter: 250,
-  essential: 1e3,
-  grow: 5e3,
-  growth: 5e3,
+  starter: 100,
+  essential: 500,
+  grow: 2500,
+  growth: 2500,
+  pro: 2500,
   enterprise: 5e3
 });
 var CONVERSATION_MESSAGE_GROUP_SIZE = 5;
@@ -5077,7 +5078,7 @@ var WebsiteModule = (() => {
           <div class="profile-subscription-stack">
             <div class="profile-subscription-summary"><div><small>Current plan</small><strong id="profile-plan">—</strong></div><strong class="subscription-status none" id="profile-subscription-status">None</strong></div>
             <div class="profile-detail-grid compact"><div class="profile-detail"><small>Billing provider</small><strong id="profile-provider">—</strong></div><div class="profile-detail"><small>Chatbot workspace</small><strong><a href="/dashboard">Open dashboard ↗</a></strong></div></div>
-            <div class="profile-testing-plan"><div class="profile-testing-title"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 3.8 8.7 9 10 5.2-1.3 9-5 9-10V6l-9-4Z"/><path d="M9 12l2 2 4-4"/></svg></span><div><strong>Testing plan access</strong><small>During testing, plan fees apply without payment.</small></div></div><form class="profile-plan-form" id="profile-plan-form"><label for="profile-plan-select">Choose a plan<select id="profile-plan-select" name="plan"><option value="free">Free</option><option value="starter">Starter</option><option value="essential">Essential</option><option value="grow">Grow</option><option value="enterprise">Enterprise</option></select></label><button class="profile-plan-button" id="profile-plan-save" type="submit">Apply plan</button></form><p class="profile-plan-message" id="profile-plan-message" role="status" aria-live="polite"></p></div>
+            <div class="profile-testing-plan"><div class="profile-testing-title"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 3.8 8.7 9 10 5.2-1.3 9-5 9-10V6l-9-4Z"/><path d="M9 12l2 2 4-4"/></svg></span><div><strong>Testing plan access</strong><small>During testing, plan fees apply without payment.</small></div></div><form class="profile-plan-form" id="profile-plan-form"><label for="profile-plan-select">Choose a plan<select id="profile-plan-select" name="plan"><option value="free">Free</option><option value="starter">Starter</option><option value="essential">Essential</option><option value="grow">Pro</option></select></label><button class="profile-plan-button" id="profile-plan-save" type="submit">Apply plan</button></form><p class="profile-plan-message" id="profile-plan-message" role="status" aria-live="polite"></p></div>
             <div class="profile-plan-summary-card"><div class="profile-plan-summary-head"><strong>Plan summary</strong><span id="profile-plan-summary-line">—</span></div><div class="profile-plan-summary-grid"><div><small>Current plan</small><strong id="profile-plan-summary">—</strong></div><div><small>Billing state</small><strong id="profile-billing-state-summary">—</strong></div><div><small>When applied</small><span>Your selection updates without triggering payment.</span></div></div></div>
           </div>
         </section>
@@ -5679,16 +5680,15 @@ var WebsiteModule = (() => {
     ["How do I put it on my website?", "Copy one script tag from your dashboard and paste it before the closing body tag. It works on WordPress, Wix, Shopify, Squarespace and custom-built sites.", "Getting started"],
     ["Can I try it before paying?", "Yes. The Free plan includes 50 conversations a month and the full dashboard, so you can build and test your assistant. Website installation starts on Starter.", "Plans"],
     ["What is the difference between Free and paid plans?", "Every plan includes the dashboard. Free lets you build and test with 50 conversations a month, and paid plans add website installation and more conversations. Lead export and email collection start on Essential.", "Plans"],
-    ["Where do captured leads go?", "Leads appear in your dashboard with the visitor\u2019s question attached. On Essential, Grow and Enterprise you can also export them to Excel or Google Sheets and receive them by email.", "Product"],
+    ["Where do captured leads go?", "Leads appear in your dashboard with the visitor\u2019s question attached. On every plan you can also export them to Excel or Google Sheets and receive them by email.", "Product"],
     ["Can it match my brand?", "Choose the assistant\u2019s name, colours, greeting, tone and suggested questions. You can preview every change live before it reaches your website.", "Product"],
     ["How is my data handled?", "Your content is stored privately for your assistant only. Our Privacy Policy explains exactly how information is processed and retained.", "Data"]
   ];
   const FX_PLANS = [
-    { key: "free", name: "Free", prices: { ZAR: 0, USD: 0, EUR: 0, GBP: 0 }, items: [["50 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", false]] },
-    { key: "starter", name: "Starter", prices: { ZAR: 299, USD: 19.99, EUR: 19.99, GBP: 19.99 }, was: { ZAR: 799, USD: 49, EUR: 49, GBP: 49 }, items: [["250 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true]] },
-    { key: "essential", name: "Essential", prices: { ZAR: 1499, USD: 99, EUR: 99, GBP: 99 }, items: [["1,000 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true]] },
-    { key: "grow", name: "Grow", prices: { ZAR: 4999, USD: 299, EUR: 299, GBP: 299 }, items: [["5,000 AI conversations / month", true], ["Customisable dashboard", true], ["Website installation", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true]] },
-    { key: "enterprise", name: "Enterprise", prices: { ZAR: 19999, USD: 999, EUR: 999, GBP: 999 }, items: [["5,000 AI conversations / month", true], ["Pay as you go beyond 5,000", true], ["Customisable dashboard", true], ["Website installation", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true]] }
+    { key: "free", name: "Free", prices: { ZAR: 0, USD: 0, EUR: 0, GBP: 0 }, items: [["50 AI conversations / month", true], ["Customisable dashboard", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true], ["Website installation", true]] },
+    { key: "starter", name: "Starter", prices: { ZAR: 299, USD: 19.99, EUR: 19.99, GBP: 19.99 }, was: { ZAR: 799, USD: 49, EUR: 49, GBP: 49 }, items: [["100 AI conversations / month", true], ["Customisable dashboard", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true], ["Website installation", true]] },
+    { key: "essential", name: "Essential", prices: { ZAR: 1499, USD: 99, EUR: 99, GBP: 99 }, items: [["500 AI conversations / month", true], ["Pay as you go", true], ["Customisable dashboard", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true], ["AI Analytics dashboard", true], ["Website installation", true]] },
+    { key: "grow", name: "Pro", prices: { ZAR: 4999, USD: 299, EUR: 299, GBP: 299 }, items: [["2,500 AI conversations / month", true], ["Pay as you go", true], ["Customisable dashboard", true], ["Export leads to Excel / Sheets", true], ["Email lead collection", true], ["AI Analytics dashboard", true], ["Website installation", true]] }
   ];
   const FX_CURRENCIES = {
     ZAR: { symbol: "R", label: "South African rand" },
@@ -5750,7 +5750,7 @@ var WebsiteModule = (() => {
       { value: 24, suffix: "/7", label: "Always-on answers, weekends included" },
       { value: 100, suffix: "", label: "Website pages indexed per assistant" },
       { value: 1, suffix: "", label: "Script tag to install on any site" },
-      { value: 5e3, suffix: "", label: "Monthly conversations on Enterprise" }
+      { value: 2500, suffix: "", label: "Monthly conversations on Pro" }
     ].map((s) => html2`<div class="fx-stat"><strong data-count="${s.value}" data-suffix="${s.suffix}">${s.value.toLocaleString("en-US")}${s.suffix}</strong><span>${s.label}</span></div>`).join("");
     return html2`<section class="fx-stats" aria-label="Fise in numbers"><div class="fx-container"><div class="fx-stats-grid fx-reveal">${stats}</div></div></section>`;
   }
@@ -5973,8 +5973,7 @@ var WebsiteModule = (() => {
   const checkoutPlans = {
     starter: { name: "Starter", field: "checkout_starter_url" },
     essential: { name: "Essential", field: "checkout_essential_url" },
-    grow: { name: "Grow", field: "checkout_grow_url" },
-    enterprise: { name: "Enterprise", field: "checkout_enterprise_url" }
+    grow: { name: "Pro", field: "checkout_grow_url" }
   };
   function checkoutPrice(key, currency) {
     const plan = FX_PLANS.find((p) => p.key === key);
@@ -8103,7 +8102,7 @@ function profileAppPage(data, tab, notice = "") {
   const row = (label, value) => `<div class="pf-row"><small>${label}</small><strong>${value}</strong></div>`;
   let content = "";
   if (tab === "subscription") {
-    const options = ["free", "starter", "essential", "grow", "enterprise"].map((code) => `<option value="${code}"${(planCode || "free") === code ? " selected" : ""}>${titleCase(code)}</option>`).join("");
+    const options = ["free", "starter", "essential", "grow"].map((code) => `<option value="${code}"${(planCode || "free") === code ? " selected" : ""}>${code === "grow" ? "Pro" : titleCase(code)}</option>`).join("");
     content = `<div class="pf-grid">
       <section class="app-card pf-card"><div class="app-card-head"><h2>Current plan</h2>${profileStatusPill(displayStatus)}</div>
         <p class="pf-plan" id="pf-plan">${escapeHtml(planLabel)}</p>
