@@ -1221,7 +1221,9 @@ var ChatModule = (() => {
       header_gradient: parsed.header_gradient !== false,
       show_help_bubble: parsed.show_help_bubble === true,
       launcher_style: parsed.launcher_style === "classic" ? "classic" : "chat",
-      allow_emoji: parsed.allow_emoji !== false
+      allow_emoji: parsed.allow_emoji !== false,
+      popular_questions_enabled: parsed.popular_questions_enabled !== false,
+      v2_launcher: ["smiley_white", "smiley_black"].includes(parsed.v2_launcher) ? parsed.v2_launcher : "logo"
     };
   }
   __name(parseUiSettings, "parseUiSettings");
@@ -1341,7 +1343,9 @@ var ChatModule = (() => {
       business_name: bot.business_name || "",
       greeting: bot.greeting,
       primary_colour: /^#[0-9a-f]{6}$/i.test(bot.primary_colour || "") ? bot.primary_colour : "#1769e0",
-      popular_questions: questions.length ? questions : fallbackQuestions,
+      popular_questions: ui.popular_questions_enabled ? questions.length ? questions : fallbackQuestions : [],
+      popular_questions_enabled: ui.popular_questions_enabled,
+      v2_launcher: ui.v2_launcher,
       widget_version: ui.widget_version,
       default_size: ["standard", "large"].includes(bot.default_size) ? bot.default_size : "large",
       allow_files: Boolean(Number(bot.allow_files)),
@@ -2206,6 +2210,7 @@ Date: ${lead.created_at}`
       button.type = "button"; button.className = "question"; button.textContent = config.lead_cta_label || "Talk to us";
       button.onclick = () => showLeadForm(true); questionGrid.appendChild(button);
     }
+    if (!questionGrid.children.length) questions.classList.add("hidden");
 
     launcher.onclick = () => { panel.classList.add("open"); callout.style.display = "none"; launcher.style.display = "none"; input.focus(); if (script.dataset.preview !== "1") { try { fetch(api + "/api/widget/event?key=" + encodeURIComponent(key), { method: "POST", mode: "cors", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "open", visitor_id: visitor, page_url: location.href.slice(0, 500) }) }).catch(() => {}); } catch (e) {} } };
     close.onclick = () => { panel.classList.remove("open"); quickMenu.classList.remove("open"); launcher.style.display = "grid"; avoidObstacles(); };
@@ -2487,6 +2492,8 @@ Date: ${lead.created_at}`
       document.body.appendChild(host);
       const root = host.attachShadow({ mode: "open" });
       const name = safe(config.name || "Assistant");
+      const v2Smiley = config.v2_launcher === "smiley_white" || config.v2_launcher === "smiley_black";
+      const V2_SMILEY_ICON = '<svg class="glyph" viewBox="0.7 0.3 75 75" aria-hidden="true"><path d="M36 49.2H21a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4h33a4 4 0 0 1 4 4v23.2a4 4 0 0 1-4 4H44l-3.8 11" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linejoin="round"/><circle cx="31" cy="29" r="3" fill="currentColor" stroke="none"/><circle cx="44" cy="29" r="3" fill="currentColor" stroke="none"/><path d="M30.2 38.2Q37.5 44.2 44.8 38.2" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>';
       root.innerHTML = `
       <style>
         :host{all:initial;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#0a0a0a}
@@ -2501,10 +2508,11 @@ Date: ${lead.created_at}`
         .composer-wrap{padding:10px 12px 8px;border-top:0;background:#fff}.composer{position:relative;display:flex;flex-direction:column;border:1.5px solid #cecece;border-radius:16px;background:#fff;box-shadow:0 7px 20px rgba(10,10,10,.07);transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}.composer:focus-within{border-color:#8d939c;box-shadow:0 0 0 4px rgba(10,10,10,.075),0 9px 23px rgba(10,10,10,.08)}.input{width:100%;min-width:0;min-height:58px;max-height:120px;padding:13px 14px 4px;border:0;outline:none;resize:none;color:#0a0a0a;background:transparent;font:500 13px/1.45 inherit}.input::placeholder{color:#7a808a}.composer-actions{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 8px}.tool-group{display:flex;align-items:center;gap:3px}.tool{width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:9px;color:#505660;background:transparent;cursor:pointer}.tool:hover{color:#0a0a0a;background:#eaeaea}.tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.tool.active{color:#fff;background:#0a0a0a}.send{width:40px;height:36px;display:grid;place-items:center;border:0;border-radius:10px;color:#fff;background:#0a0a0a;box-shadow:0 5px 12px rgba(10,10,10,.18);cursor:pointer}.send svg{width:18px;height:18px;fill:currentColor}.send:disabled{opacity:.5;cursor:wait}.attachment-bar{display:none;align-items:center;justify-content:space-between;gap:8px;margin:9px 11px 0;padding:7px 9px;border:1px solid #dadada;border-radius:9px;background:#fff;font:700 10px inherit}.attachment-bar.show{display:flex}.attachment-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.remove-file{border:0;color:#555b65;background:transparent;cursor:pointer;font:800 11px inherit}
         .powered{padding:7px 0 1px;background:transparent;text-align:center;color:#0a0a0a;font-size:11px;font-weight:800;line-height:1.2}.powered strong{font-weight:800}.powered a{color:inherit;text-decoration:none;cursor:pointer}.powered a:hover,.powered a:focus-visible{text-decoration:underline}.lead-card{width:min(100%,560px);padding:17px;border:1.5px solid #c7cbd1;border-radius:16px;background:#fff;box-shadow:0 9px 24px rgba(10,10,10,.09)}.lead-card h3{margin:0 0 5px;font:850 16px inherit}.lead-card p{margin:0 0 12px;color:#676d77;font:500 11px/1.45 inherit}.lead-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.lead-grid .wide{grid-column:1/-1}.lead-card label{display:block;margin-bottom:5px;font:750 10px inherit}.lead-card input,.lead-card textarea{width:100%;padding:10px;border:1px solid #d1d1d1;border-radius:9px;outline:none}.lead-card input:focus,.lead-card textarea:focus{border-color:#8d939c;box-shadow:0 0 0 3px rgba(10,10,10,.07)}.lead-card textarea{min-height:70px;resize:vertical}.lead-submit{margin-top:10px;padding:11px 14px;border:0;border-radius:9px;color:#fff;background:#0a0a0a;cursor:pointer;font:800 11px inherit}.hidden{display:none!important}
         @media(max-width:700px){.panel.standard,.panel.large,.panel.fullscreen{inset:8px;width:auto;height:auto;max-height:none;transform:none;border-radius:17px}.head{grid-template-columns:auto 1fr auto;gap:5px;padding:8px}.history-trigger{min-width:0;padding:0 7px}.history-trigger span{display:none}.identity strong{max-width:150px;font-size:14px}.view-tools{gap:0}.view-control{width:34px}.messages{padding:14px}.daily-intro{padding:18px 6px}.daily-intro-video-shell{width:min(100%,470px)}.daily-intro-text,.welcome h2{font-size:24px}.question-grid,.standard .question-grid{grid-template-columns:1fr}.welcome{padding:14px 0}.bubble{max-width:94%}.tool span{display:none}.tool{width:36px;padding:0;justify-content:center}.lead-grid{grid-template-columns:1fr}.lead-grid .wide{grid-column:auto}.callout{right:14px;bottom:96px}.launcher{right:14px;bottom:14px;width:64px;height:64px}}@media(prefers-reduced-motion:reduce){.launcher:hover,.row,.daily-intro-text.typing:after,.intro-continue.ready,.welcome.animating .reveal-item{animation:none}.panel,.question,.powered a{transition:none}.welcome.animating .reveal-item{opacity:1}.daily-intro-video-shell,.daily-intro-video{transition:none}}
+        .launcher.smiley{width:56px;height:56px;padding:0;border:0;border-radius:50%;overflow:visible;box-shadow:0 6px 18px rgba(10,10,10,.24);transition:transform .18s,box-shadow .18s}.launcher.smiley svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}.launcher.smiley.light{color:#0a0a0a;background:#fff;box-shadow:0 6px 18px rgba(10,10,10,.24),0 0 0 1px rgba(10,10,10,.1)}.launcher.smiley.dark{color:#fff;background:#0a0a0a}.launcher.smiley:hover{animation:none;transform:translateY(-3px) scale(1.04);box-shadow:0 9px 22px rgba(10,10,10,.28)}.callout.smiley-callout{bottom:88px;border-width:1.5px}
         ${String(config.widget_css || "").replace(/<\/?style\b[^>]*>/gi, "").replace(/@import\b[^;]*;?/gi, "")}
       </style>
-      <div class="callout"${config.show_help_bubble === true ? "" : ' style="display:none"'}>Ask ${name} for help</div>
-      <button class="launcher" type="button" aria-label="Open chat with ${name}"><img src="${api}/chatbot-v2-icon.png" alt=""></button>
+      <div class="callout${v2Smiley ? " smiley-callout" : ""}"${config.show_help_bubble === true ? "" : ' style="display:none"'}>Ask ${name} for help</div>
+      <button class="launcher${v2Smiley ? " smiley " + (config.v2_launcher === "smiley_black" ? "dark" : "light") : ""}" type="button" aria-label="Open chat with ${name}">${v2Smiley ? V2_SMILEY_ICON : `<img src="${api}/chatbot-v2-icon.png" alt="">`}</button>
       <section class="panel ${safe(config.default_size || "large")}" aria-label="Chat with ${name}">
         <header class="head">
           <button class="history-trigger" type="button" title="New chat and chat history" aria-label="New chat and chat history"><span>New chat</span><svg viewBox="0 0 24 24"><path d="m7 9 5 5 5-5"/></svg></button>
@@ -2593,7 +2601,7 @@ Date: ${lead.created_at}`
         messages.innerHTML = "";
         const welcome = document.createElement("section");
         welcome.className = "welcome" + (animate ? " animating" : "");
-        welcome.innerHTML = `<h2 class="reveal-item" style="--reveal-delay:60ms">Ask ${name} for help with\u2026</h2><div class="question-grid"></div>`;
+        welcome.innerHTML = (config.popular_questions || []).length || config.lead_capture ? `<h2 class="reveal-item" style="--reveal-delay:60ms">Ask ${name} for help with\u2026</h2><div class="question-grid"></div>` : `<h2 class="reveal-item" style="--reveal-delay:60ms">How can ${name} help you today?</h2><div class="question-grid"></div>`;
         const grid = welcome.querySelector(".question-grid");
         const questions = (config.popular_questions || []).slice(0, 4);
         const usedQuestionIcons = /* @__PURE__ */ new Set();
@@ -8544,6 +8552,43 @@ function renderDashboardKnowledge(bot, embedded = false) {
   </section>`;
 }
 __name(renderDashboardKnowledge, "renderDashboardKnowledge");
+function setupPreviewResponse(bot, url) {
+  const ui = uiSettings(bot.ui_settings_json);
+  let stored = [];
+  try {
+    const parsed = JSON.parse(bot.popular_questions_json || "[]");
+    if (Array.isArray(parsed)) stored = parsed;
+  } catch {}
+  const base = {
+    name: bot.name || "Assistant",
+    business_name: bot.business_name || "",
+    greeting: bot.greeting || "Hi! How can I help you today?",
+    primary_colour: /^#[0-9a-f]{6}$/i.test(bot.primary_colour || "") ? bot.primary_colour : "#1769e0",
+    popular_questions: stored.length ? stored.slice(0, 4) : ["What do you offer?", "What are your prices?", "How can I contact you?"],
+    widget_version: ui.widget_version,
+    default_size: "standard",
+    allow_files: true,
+    allow_voice: true,
+    allow_emoji: true,
+    helpful_pages_enabled: false,
+    popular_questions_bold: ui.popular_questions_bold,
+    popular_question_icons_enabled: ui.popular_question_icons_enabled,
+    popular_question_border: ui.popular_question_border,
+    header_pattern: ui.header_pattern,
+    pattern_intensity: ui.pattern_intensity,
+    header_gradient: ui.header_gradient,
+    show_help_bubble: false,
+    launcher_style: ui.launcher_style,
+    v2_launcher: ui.v2_launcher,
+    lead_capture: false,
+    powered_by_url: "/"
+  };
+  const mode = url.searchParams.get("mode") === "launcher" ? "launcher" : "panel";
+  const json = JSON.stringify(base).replace(/</g, "\\u003c");
+  const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Chatbot preview</title><style>html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(160deg,#f4f5f7,#eceef1);font-family:Inter,system-ui,sans-serif}.fake{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 22px,rgba(10,10,10,.035) 22px 24px)}</style></head><body data-mode="${mode}"><div class="fake"></div><script type="application/json" id="fise-base">${json}</script><script src="/setup-preview.js?v=2"></script><script src="/widget.js?v=setup2" data-chatbot-key="${escapeHtml(bot.public_key)}" data-preview="1"></script></body></html>`;
+  return new Response(body, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'self'; base-uri 'none'", "x-frame-options": "SAMEORIGIN", "x-content-type-options": "nosniff", "x-robots-tag": "noindex" } });
+}
+__name(setupPreviewResponse, "setupPreviewResponse");
 var _g;
 function renderSetupWizard(bot, stage, embedded = false) {
   const activeStep = stage === "customise" ? 3 : stage === "details" ? 1 : 2;
@@ -8591,7 +8636,9 @@ function renderSetupWizard(bot, stage, embedded = false) {
     stageContent = html`<div class="setup-stage-card"><h2>Scan your website</h2><p>Fise will securely read your public pages and prepare the knowledge your chatbot needs. This normally takes a few minutes.</p><div class="setup-site-summary"><div><small>Website to scan</small><strong>${escapeHtml(bot.website_url || "")}</strong></div><span>${scanActive ? "Scan in progress" : scanFailed ? "Scan needs attention" : "Ready to scan"}</span></div>${progress}</div>`;
   } else {
     const finishAction = `/api/chatbots/${encodeURIComponent(bot.id)}/finish-setup${embedded ? "?embed=1" : ""}`;
-    stageContent = html`<form class="setup-stage-card" method="post" action="${finishAction}">
+    const treeData = JSON.stringify({ bot: bot.id, key: bot.public_key || "", name: bot.name || "Assistant", greeting: bot.greeting || "Hi! How can I help you today?", colour: /^#[0-9a-f]{6}$/i.test(bot.primary_colour || "") ? bot.primary_colour : "#1769e0", questions: questions.slice(0, 3), version: ui.widget_version, finish: finishAction, embed: embedded, answerLength: bot.answer_length || "short", instructions: bot.instructions || "" });
+    const treeMount = `<div class="stree" data-stree="${escapeHtml(treeData)}"><div class="stree-loading">Loading your chatbot designer…</div></div><link rel="stylesheet" href="/setup-tree.css?v=1"><script src="/setup-tree.js?v=1" defer></script>`;
+    stageContent = `${treeMount}<noscript>` + html`<form class="setup-stage-card" method="post" action="${finishAction}">
       <h2>Customise and launch</h2><p>Choose the essential appearance and conversation settings. You can change any of these later.</p>
       <div class="setup-form-grid">
         <label>Opening message<textarea name="greeting" maxlength="500" required>${escapeHtml(bot.greeting || "Hi! How can I help you today?")}</textarea></label>
@@ -8609,9 +8656,9 @@ function renderSetupWizard(bot, stage, embedded = false) {
         </div>
       </div>
       <div class="setup-stage-actions"><button class="btn" type="submit">Finish setup and open dashboard</button></div>
-    </form>`;
+    </form>` + "</noscript>";
   }
-  return html`<section class="card onboarding-card setup-wizard${backHref ? " has-back" : ""}">${backLink}<div class="onboarding-copy"><div class="eyebrow">Quick setup</div><h2>Set up your chatbot</h2><p>Complete all three steps here. Your dashboard will open when the chatbot is ready.</p>${steps}</div>${stageContent}</section>`;
+  return html`<section class="card onboarding-card setup-wizard${backHref ? " has-back" : ""}${activeStep === 3 ? " stree-wizard" : ""}">${backLink}<div class="onboarding-copy"><div class="eyebrow">Quick setup</div><h2>Set up your chatbot</h2><p>Complete all three steps here. Your dashboard will open when the chatbot is ready.</p>${steps}</div>${stageContent}</section>`;
 }
 __name(renderSetupWizard, "renderSetupWizard");
 function dashboardWhatsNew() {
@@ -8740,7 +8787,9 @@ function dashboardPage(user, chatbots, platformOrigin, message = "", isError = f
     }
   ).join("") + dashboardWhatsNew() : "";
   const switcher = multi ? `<nav class="dash-switcher" aria-label="Your chatbots"><span class="dash-switcher-label">Chatbots</span>${chatbots.map((bot) => `<a class="dash-switcher-item${bot.id === selectedBotId && !showNew ? " is-active" : ""}" href="/dashboard?bot=${encodeURIComponent(bot.id)}${embedded ? "&embed=1" : ""}"${bot.id === selectedBotId && !showNew ? ' aria-current="page"' : ""}>${escapeHtml(bot.name || bot.business_name || "Chatbot")}</a>`).join("")}<a class="dash-switcher-new${showNew ? " is-active" : ""}" href="/dashboard?new=1${embedded ? "&embed=1" : ""}">+ New chatbot</a></nav>` : "";
-  const createPanel = chatbots.length && !showNew ? setupStage ? renderSetupWizard(chatbots.find((bot) => bot.id === selectedBotId) || chatbots[0], setupStage, embedded) : "" : html`<section class="card onboarding-card">
+  const createBackHref = chatbots.length ? `/dashboard${embedded ? "?embed=1" : ""}` : "/";
+  const createBack = `<a class="setup-back" href="${createBackHref}"${chatbots.length ? "" : ' target="_top"'} aria-label="Leave setup" title="Leave setup"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a>`;
+  const createPanel = chatbots.length && !showNew ? setupStage ? renderSetupWizard(chatbots.find((bot) => bot.id === selectedBotId) || chatbots[0], setupStage, embedded) : "" : html`<section class="card onboarding-card setup-wizard has-back">${createBack}
         <div class="onboarding-copy">
           <div class="eyebrow">Quick setup</div>
           <h2>Create your chatbot</h2>
@@ -10154,7 +10203,9 @@ function uiSettings(value) {
     header_gradient: parsed.header_gradient !== false,
     show_help_bubble: parsed.show_help_bubble === true,
     launcher_style: parsed.launcher_style === "classic" ? "classic" : "chat",
-    allow_emoji: parsed.allow_emoji !== false
+    allow_emoji: parsed.allow_emoji !== false,
+    popular_questions_enabled: parsed.popular_questions_enabled !== false,
+    v2_launcher: ["smiley_white", "smiley_black"].includes(parsed.v2_launcher) ? parsed.v2_launcher : "logo"
   };
 }
 __name(uiSettings, "uiSettings");
@@ -10300,16 +10351,19 @@ async function showChatbotSettings(request, env, chatbotId) {
   const versionSaved = url.searchParams.get("version_saved") === "1";
   const error = url.searchParams.get("error") || "";
   const suggestedQuestions = uiSettings(bot.ui_settings_json).widget_version === "2" ? await tailoredPopularQuestions(env, bot) : [];
-  return htmlResponse(
-    settingsPage(
-      user,
-      bot,
-      url.origin,
-      saved ? "Your chatbot settings were saved." : versionSaved ? "Your chatbot version was changed." : error,
-      Boolean(error),
-      suggestedQuestions
-    )
-  );
+  const settingsUi = uiSettings(bot.ui_settings_json);
+  let page = String(settingsPage(
+    user,
+    bot,
+    url.origin,
+    saved ? "Your chatbot settings were saved." : versionSaved ? "Your chatbot version was changed." : error,
+    Boolean(error),
+    suggestedQuestions
+  ));
+  const v2Options = [["logo", "Gradient logo (default)"], ["smiley_white", "White smiley chat bubble"], ["smiley_black", "Black smiley chat bubble"]].map(([value, label]) => `<option value="${value}"${settingsUi.v2_launcher === value ? " selected" : ""}>${label}</option>`).join("");
+  page = page.replace("Gradient chatbot icon, smooth message motion, centred chatbot name and direct Standard, Large and Full-screen controls.</div>", `Gradient chatbot icon, smooth message motion, centred chatbot name and direct Standard, Large and Full-screen controls.</div><label for="v2_launcher">Chat button</label><select id="v2_launcher" name="v2_launcher">${v2Options}</select><p class="muted" style="margin-top:8px">Pick the opener your visitors click. The smiley bubbles match the Version 1 button in white or black.</p>`);
+  page = page.replace("<p>Enter up to three. Put one question on each line.</p>", `<p>Enter up to three. Put one question on each line.</p><input type="hidden" name="popular_questions_enabled" value="0"><label class="check"><input type="checkbox" name="popular_questions_enabled" value="1"${settingsUi.popular_questions_enabled ? " checked" : ""}> Show popular questions in the chatbot</label>`);
+  return htmlResponse(page);
 }
 __name(showChatbotSettings, "showChatbotSettings");
 function dashboardSettingsJavascript() {
@@ -10628,7 +10682,10 @@ async function finishChatbotSetup(request, env, chatbotId) {
   const answerLength = ["short", "standard", "detailed"].includes(String(form.get("answer_length"))) ? String(form.get("answer_length")) : "short";
   const formality = ["friendly", "professional", "formal"].includes(String(form.get("formality"))) ? String(form.get("formality")) : "professional";
   const defaultSize = ["standard", "large"].includes(String(form.get("default_size"))) ? String(form.get("default_size")) : "large";
-  const questions = [...new Set(String(form.get("popular_questions") || "").split(/\r?\n/).map((item) => item.trim().slice(0, 120)).filter(Boolean))].slice(0, 4);
+  const newName = String(form.get("name") || "").trim().slice(0, 80) || String(bot.name || "Assistant");
+  const questionsEnabled = form.get("popular_questions_enabled") !== "0";
+  let questions = [...new Set(String(form.get("popular_questions") || "").split(/\r?\n/).map((item) => item.trim().slice(0, 120)).filter(Boolean))].slice(0, 4);
+  if (!questionsEnabled && !questions.length) questions = ["What do you offer?", "How can I contact you?"];
   if (!greeting || !/^#[0-9a-f]{6}$/i.test(colour) || !questions.length) return redirect(dashboardReturnUrl(request, { error: "Complete the opening message, brand colour and at least one popular question.", setup: "customise" }));
   const allowFiles = form.get("allow_files") === "1" ? 1 : 0;
   const allowVoice = form.get("allow_voice") === "1" ? 1 : 0;
@@ -10638,12 +10695,26 @@ async function finishChatbotSetup(request, env, chatbotId) {
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) storedUi = parsed;
   } catch {}
   const normalUi = uiSettings(bot.ui_settings_json);
-  const nextUi = { ...storedUi, ...normalUi, widget_version: form.get("widget_version") != null ? String(form.get("widget_version")) === "1" ? "1" : "2" : normalUi.widget_version, allow_emoji: form.get("allow_emoji") === "1", onboarding_complete: true };
+  const pick = (field, allowed, fallback) => allowed.includes(String(form.get(field))) ? String(form.get(field)) : fallback;
+  const nextUi = {
+    ...storedUi,
+    ...normalUi,
+    widget_version: form.get("widget_version") != null ? String(form.get("widget_version")) === "1" ? "1" : "2" : normalUi.widget_version,
+    allow_emoji: form.get("allow_emoji") === "1",
+    popular_questions_enabled: questionsEnabled,
+    launcher_style: pick("launcher_style", ["chat", "classic"], normalUi.launcher_style),
+    v2_launcher: pick("v2_launcher", ["logo", "smiley_white", "smiley_black"], normalUi.v2_launcher),
+    header_pattern: pick("header_pattern", ["none", "circles", "pluses", "crosses", "lines"], normalUi.header_pattern),
+    pattern_intensity: form.get("pattern_intensity") != null && Number.isFinite(Number(form.get("pattern_intensity"))) ? Math.max(0, Math.min(100, Number(form.get("pattern_intensity")))) : normalUi.pattern_intensity,
+    header_gradient: form.get("header_gradient") != null ? form.get("header_gradient") === "1" : normalUi.header_gradient,
+    show_help_bubble: form.get("show_help_bubble") != null ? form.get("show_help_bubble") === "1" : normalUi.show_help_bubble,
+    onboarding_complete: true
+  };
   const now = new Date().toISOString();
   const planIsGrowthTier = ["active", "trialing"].includes(String(bot.subscription_status || "").toLowerCase()) && ["essential", "grow", "growth", "pro", "professional", "business", "enterprise"].includes(String(bot.plan_code || "").toLowerCase());
   const leadCaptureDefault = Number(bot.lead_capture_enabled) ? 1 : planIsGrowthTier ? 1 : 0;
   await env.DB.batch([
-    env.DB.prepare("UPDATE chatbots SET primary_colour=?,greeting=?,instructions=?,updated_at=? WHERE id=? AND user_id=?").bind(colour, greeting, instructions, now, chatbotId, user.id),
+    env.DB.prepare("UPDATE chatbots SET name=?,primary_colour=?,greeting=?,instructions=?,updated_at=? WHERE id=? AND user_id=?").bind(newName, colour, greeting, instructions, now, chatbotId, user.id),
     env.DB.prepare(`
       INSERT INTO chatbot_settings
         (chatbot_id,answer_length,formality,popular_questions_json,default_size,allow_files,allow_voice,lead_capture_enabled,lead_cta_label,lead_destination_email,google_sheets_webhook,ui_settings_json,created_at,updated_at)
@@ -10706,7 +10777,9 @@ async function updateChatbotSettings(request, env, chatbotId) {
     header_gradient: form.get("header_gradient") === "1",
     show_help_bubble: form.get("show_help_bubble") === "1",
     launcher_style: form.get("launcher_style") === "classic" ? "classic" : "chat",
-    allow_emoji: form.get("allow_emoji") === "1"
+    allow_emoji: form.get("allow_emoji") === "1",
+    popular_questions_enabled: form.getAll("popular_questions_enabled").pop() !== "0",
+    v2_launcher: ["logo", "smiley_white", "smiley_black"].includes(String(form.get("v2_launcher"))) ? String(form.get("v2_launcher")) : uiSettings(bot.ui_settings_json).v2_launcher
   };
   const growth = planHasLeadCapture(bot);
   const leadEnabled = growth && form.get("lead_capture_enabled") === "1" ? 1 : 0;
@@ -11688,6 +11761,13 @@ async function routeFiseRequest(request, env, url) {
           );
         }
         return redirect("/dashboard?embed=1");
+      }
+      if (url.pathname === "/dashboard/setup-preview" && request.method === "GET") {
+        const user = await currentUser(request, env);
+        if (!user) return new Response("Sign in to see this preview.", { status: 401, headers: { "content-type": "text/plain; charset=utf-8" } });
+        const previewBot = await ownedChatbot(env, user.id, String(url.searchParams.get("bot") || "").slice(0, 120));
+        if (!previewBot) return new Response("Chatbot not found.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+        return setupPreviewResponse(previewBot, url);
       }
       if (url.pathname === "/widget/test" && request.method === "GET") {
         const user = await currentUser(request, env);
