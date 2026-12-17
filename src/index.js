@@ -88,6 +88,7 @@ var HELP_MODULES = [
       ]},
       { title: "Understanding conversation limits", steps: [
         "Each plan includes a set number of AI conversations per month, shown on the Pricing page.",
+        "A conversation is counted by the length of your chatbot's replies: about 1,000 reply tokens (roughly 700 words) make up one conversation, so short answers use very little.",
         "Usage resets at the start of each billing month.",
         "You can track your current usage from the dashboard's Monthly conversation usage card.",
         "If you're getting close to your limit, consider upgrading from My profile → Subscription."
@@ -1007,7 +1008,7 @@ var PLAN_CONVERSATION_LIMITS = Object.freeze({
   pro: 2500,
   enterprise: 5e3
 });
-var CONVERSATION_MESSAGE_GROUP_SIZE = 5;
+var CONVERSATION_OUTPUT_TOKENS = 1e3;
 function monthStartIso() {
   const date = /* @__PURE__ */ new Date();
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)).toISOString();
@@ -1468,13 +1469,14 @@ ${tone}`;
   async function saveAssistantReply(env, context) {
     const { bot, conversationId, pageUrl, reply, usage = {}, cacheHash = "", sources = [] } = context;
     const finishedAt = (/* @__PURE__ */ new Date()).toISOString();
-    const monthMessages = await env.DB.prepare(`
-    SELECT COUNT(*) AS total
+    const monthTokens = await env.DB.prepare(`
+    SELECT COALESCE(SUM(m.output_tokens),0) AS total
     FROM messages m
     JOIN conversations c ON c.id=m.conversation_id
     WHERE c.chatbot_id=? AND m.created_at>=?
   `).bind(bot.id, monthStartIso2()).first();
-    const completesConversation = (Number(monthMessages?.total || 0) + 1) % CONVERSATION_MESSAGE_GROUP_SIZE === 0;
+    const usedBefore = Number(monthTokens?.total || 0);
+    const completesConversation = Math.floor((usedBefore + Number(usage.output_tokens || 0)) / CONVERSATION_OUTPUT_TOKENS) > Math.floor(usedBefore / CONVERSATION_OUTPUT_TOKENS);
     const statements = [
       env.DB.prepare(`
       INSERT INTO messages (id,conversation_id,role,content,input_tokens,output_tokens,created_at)
@@ -1485,8 +1487,8 @@ ${tone}`;
     if (completesConversation) {
       statements.push(env.DB.prepare(`
       INSERT INTO usage_events (id,user_id,chatbot_id,event_type,quantity,created_at)
-      VALUES (?,?,?,'token_usage',500,?)
-    `).bind(crypto.randomUUID(), bot.user_id, bot.id, finishedAt));
+      VALUES (?,?,?,'token_usage',?,?)
+    `).bind(crypto.randomUUID(), bot.user_id, bot.id, CONVERSATION_OUTPUT_TOKENS, finishedAt));
     }
     if (cacheHash) {
       const expiresAt = new Date(Date.now() + POPULAR_CACHE_HOURS * 60 * 60 * 1e3).toISOString();
@@ -1666,14 +1668,14 @@ ${tone}`;
       await deleteTemporaryOpenAIFile(env, attachmentId);
       return json2({ error: "File attachments are disabled for this chatbot" }, 403, corsHeaders(auth.origin));
     }
-    const monthMessages = await env.DB.prepare(`
-    SELECT COUNT(*) AS total
+    const monthTokens = await env.DB.prepare(`
+    SELECT COALESCE(SUM(m.output_tokens),0) AS total
     FROM messages m
     JOIN conversations c ON c.id=m.conversation_id
     WHERE c.chatbot_id=? AND m.created_at>=?
   `).bind(bot.id, monthStartIso2()).first();
-    const conversationMessageLimit = planConversationLimit(bot.plan_code) * CONVERSATION_MESSAGE_GROUP_SIZE;
-    if (Number(monthMessages?.total || 0) >= conversationMessageLimit - 1) {
+    const conversationTokenLimit = planConversationLimit(bot.plan_code) * CONVERSATION_OUTPUT_TOKENS;
+    if (Number(monthTokens?.total || 0) >= conversationTokenLimit) {
       await deleteTemporaryOpenAIFile(env, attachmentId);
       return json2({ error: "This chatbot has reached its monthly conversation limit" }, 429, corsHeaders(auth.origin));
     }
@@ -1718,12 +1720,6 @@ ${tone}`;
       const payload = { conversation_id: conversationId, page_url: pageUrl, message: recordedMessage, created_at: now };
       if (isNewConversation) await env.SCAN_QUEUE.send({ type: "chatbot_automation", chatbotId: bot.id, trigger: "conversation_started", payload });
       await env.SCAN_QUEUE.send({ type: "chatbot_automation", chatbotId: bot.id, trigger: "message_received", payload });
-    }
-    if ((Number(monthMessages?.total || 0) + 1) % CONVERSATION_MESSAGE_GROUP_SIZE === 0) {
-      await env.DB.prepare(`
-      INSERT INTO usage_events (id,user_id,chatbot_id,event_type,quantity,created_at)
-      VALUES (?,?,?,'token_usage',500,?)
-    `).bind(crypto.randomUUID(), bot.user_id, bot.id, now).run();
     }
     const lastAssistant = [...history].reverse().find((item) => item.role === "assistant")?.content || "";
     if (growthAccess(bot) && Number(bot.lead_capture_enabled) && affirmative(message) && /(?:speak with (?:someone|a member) from (?:our|the) team|connect you with (?:our|the) support team|contact (?:our|the) support team)/i.test(lastAssistant)) {
@@ -9792,7 +9788,7 @@ async function showDashboard(request, env) {
         COALESCE(cs.popular_questions_json,'[]') AS popular_questions_json,COALESCE(cs.default_size,'large') AS default_size,
         COALESCE(cs.allow_files,1) AS allow_files,COALESCE(cs.allow_voice,1) AS allow_voice,COALESCE(cs.ui_settings_json,'{}') AS ui_settings_json,
         CASE WHEN tpo.user_id IS NOT NULL THEN tpo.plan_code WHEN s.status IN ('active','trialing') THEN COALESCE(NULLIF(s.plan_code,'starter'),'free') ELSE 'free' END AS plan_code,
-        (SELECT CAST(COUNT(*) / ${CONVERSATION_MESSAGE_GROUP_SIZE} AS INTEGER)
+        (SELECT CAST(COALESCE(SUM(m.output_tokens),0) / ${CONVERSATION_OUTPUT_TOKENS} AS INTEGER)
          FROM messages m JOIN conversations mc ON mc.id=m.conversation_id
          WHERE mc.chatbot_id=c.id AND m.created_at>=?) AS conversations_used,
         (SELECT COUNT(*) FROM leads l WHERE l.chatbot_id=c.id) AS lead_count,
