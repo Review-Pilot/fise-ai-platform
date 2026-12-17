@@ -405,3 +405,10 @@ h2.hv-h{font-size:clamp(34px,4.4vw,54px);line-height:1.04;letter-spacing:-.045em
 .hv-tokens{max-width:640px;margin:28px auto 0;padding:18px 22px;border:1px solid #e5e5e3;border-radius:14px;background:#fafaf8;text-align:left}
 .hv-tokens h3{margin:0 0 8px;font-size:16px;color:#070707}
 .hv-tokens p{margin:0;font-size:14px;line-height:1.6;color:#555}
+
+.hv-info{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;margin:2px 0 0 -2px;border:1.5px solid currentColor;border-radius:50%;font:italic 700 11px/1 Georgia,serif;color:#555;text-decoration:none;opacity:.75;transition:opacity .15s,background .15s,color .15s}
+.hv-info:hover,.hv-info:focus-visible{opacity:1;background:#111;border-color:#111;color:#fff}
+.hv-tokens{scroll-margin:0;outline:none}
+.hv-tokens.is-flash{animation:hvFlash 1.4s ease-out}
+@keyframes hvFlash{0%{box-shadow:0 0 0 0 rgba(17,17,17,.35);border-color:#111}100%{box-shadow:0 0 0 14px rgba(17,17,17,0);border-color:#e5e5e3}}
+@media (prefers-reduced-motion:reduce){.hv-tokens.is-flash{animation:none}}
