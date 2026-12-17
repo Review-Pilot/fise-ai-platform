@@ -88,7 +88,7 @@ var HELP_MODULES = [
       ]},
       { title: "Understanding conversation limits", steps: [
         "Each plan includes a set number of AI conversations per month, shown on the Pricing page.",
-        "A conversation is counted by the length of your chatbot's replies: every 1,000 reply tokens is one conversation. A typical visitor question is about 7 words and a typical answer about 32 words, so one conversation covers roughly 4 to 5 questions and answers.",
+        "A conversation is counted by the length of your chatbot's replies: every 1,000 tokens used in the chat is one conversation, counting both the visitor's message and the chatbot's reply. A typical visitor question is about 7 words and a typical answer about 32 words, so one conversation covers roughly 4 questions and answers. The website information the chatbot reads behind the scenes is not counted.",
         "Usage resets at the start of each billing month.",
         "You can track your current usage from the dashboard's Monthly conversation usage card.",
         "If you're getting close to your limit, consider upgrading from My profile → Subscription."
@@ -1009,6 +1009,7 @@ var PLAN_CONVERSATION_LIMITS = Object.freeze({
   enterprise: 5e3
 });
 var CONVERSATION_OUTPUT_TOKENS = 1e3;
+var CONVERSATION_TOKENS_SQL = "CASE WHEN m.role='assistant' THEN COALESCE(m.output_tokens,0) ELSE (LENGTH(m.content)+3)/4 END";
 function monthStartIso() {
   const date = /* @__PURE__ */ new Date();
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)).toISOString();
@@ -1470,7 +1471,7 @@ ${tone}`;
     const { bot, conversationId, pageUrl, reply, usage = {}, cacheHash = "", sources = [] } = context;
     const finishedAt = (/* @__PURE__ */ new Date()).toISOString();
     const monthTokens = await env.DB.prepare(`
-    SELECT COALESCE(SUM(m.output_tokens),0) AS total
+    SELECT COALESCE(SUM(${CONVERSATION_TOKENS_SQL}),0) AS total
     FROM messages m
     JOIN conversations c ON c.id=m.conversation_id
     WHERE c.chatbot_id=? AND m.created_at>=?
@@ -1669,7 +1670,7 @@ ${tone}`;
       return json2({ error: "File attachments are disabled for this chatbot" }, 403, corsHeaders(auth.origin));
     }
     const monthTokens = await env.DB.prepare(`
-    SELECT COALESCE(SUM(m.output_tokens),0) AS total
+    SELECT COALESCE(SUM(${CONVERSATION_TOKENS_SQL}),0) AS total
     FROM messages m
     JOIN conversations c ON c.id=m.conversation_id
     WHERE c.chatbot_id=? AND m.created_at>=?
@@ -5609,7 +5610,7 @@ var WebsiteModule = (() => {
     return String.raw`(()=>{const main=document.querySelector('main');if(!main||!main.querySelector('.reference-hero'))return;const headline=main.querySelector('.reference-hero h1');if(headline)headline.innerHTML='<span class="hero-line"><span class="hero-stat">82% of visitors</span> lose interest</span><span class="hero-line">due to unanswered questions</span>';main.querySelector('.hero-trust span:last-child')?.remove();['.features-section','.customer-stories','.demo-section','.pricing-section','.steps-section','.closing-section'].forEach(selector=>{const section=main.querySelector(selector);if(section)main.appendChild(section)})})();`;
   }
   __name(requestedJavascript, "requestedJavascript");
-  const FX_ASSET_VERSION = "20261217-fx18";
+  const FX_ASSET_VERSION = "20261217-fx19";
   const FX_SITE_NAME = "Fise AI";
   function fxText(c, key) {
     const value = String(c && c[key] != null ? c[key] : "").trim() || String(WEBSITE_DEFAULTS[key] || "");
@@ -5769,7 +5770,7 @@ var WebsiteModule = (() => {
       const items = p.items.map(([label, ok]) => html2`<li class="${ok ? "" : "is-off"}">${ok ? FX_CHECK : FX_CROSS}<span>${label}${ok ? "" : '<span class="sr-only"> (not included)</span>'}</span></li>`).join("");
       return html2`<article class="fx-plan" data-plan="${p.key}" style="--i:${FX_PLANS.indexOf(p)}" aria-label="${p.name} plan"><div class="fx-plan-top"><h3>${p.name}</h3></div><p class="fx-price">${was}<strong>${free ? fxMoney(0, currency) : fxMoney(price, currency)}</strong><span>/month</span></p><p class="fx-plan-desc">${escapeWebsiteHtml(p.blurb)}</p><p class="fx-price-note">${free ? "Free forever" : "Billed monthly"}</p><a class="fx-btn fx-btn-primary" href="${href}" data-plan-link>${free ? "Start free" : "Get started"} ${FX_ARROW}</a><ul>${items}</ul></article>`;
     }).join("");
-    return html2`<section class="fx-section fx-pricing" id="pricing" aria-labelledby="fx-pricing-title"><div class="fx-container"><div class="fx-head-center fx-reveal"><p class="fx-eyebrow">Pricing</p><h2 class="fx-h2" id="fx-pricing-title">${escapeWebsiteHtml(fxText(c, "pricing_title"))}</h2><p class="fx-lead" style="margin-top:16px">${escapeWebsiteHtml(fxText(c, "pricing_text"))}</p><div class="hv-vslider" id="vslider"><p class="hv-vlabel" id="vlabel">Expected monthly website visitors</p><div class="hv-vbox"><input type="range" id="vrange" min="0" max="8" step="1" value="0" aria-labelledby="vlabel" aria-valuetext="0 visitors"><div class="hv-vticks" aria-hidden="true">${["0", "5", "10", "25", "50", "100", "250", "500", "1000+"].map((t, i) => `<span style="--i:${i}">${t}</span>`).join("")}</div></div></div></div><div class="fx-plans-wrap" data-plans-carousel><div class="fx-plans-view"><div class="fx-plans">${plans}</div></div></div><div class="hv-pnav" id="pnav"><button class="hv-ar" type="button" id="pprev" aria-label="Previous plan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><div class="hv-pdots" id="pdots" role="group" aria-label="Choose plan"></div><button class="hv-ar" type="button" id="pnext" aria-label="Next plan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><p class="fx-fine hv-payg"><strong>Pay as you go</strong> can be switched on or off at any time on any paid plan. Once you go over your monthly conversations, every extra 5 conversations costs ${FX_PAYG[currency] || FX_PAYG.USD}.</p><div class="hv-tokens"><h3>How conversations are counted</h3><p>Every 1,000 tokens in your chatbot’s replies counts as 1 conversation. A token is a small piece of a word. A typical visitor question is only about 7 words and a typical chatbot answer about 32 words, so <strong>1,000 tokens covers roughly 4 to 5 questions and answers</strong>. Only the chatbot’s replies are counted, not what your visitors type, and ready-made answers to your common starter questions use none.</p></div><p class="fx-fine">Prices in ${FX_CURRENCIES[currency] ? FX_CURRENCIES[currency].label : FX_CURRENCIES.USD.label}. Conversation allowances reset on the 1st of each month.</p></div></section>`;
+    return html2`<section class="fx-section fx-pricing" id="pricing" aria-labelledby="fx-pricing-title"><div class="fx-container"><div class="fx-head-center fx-reveal"><p class="fx-eyebrow">Pricing</p><h2 class="fx-h2" id="fx-pricing-title">${escapeWebsiteHtml(fxText(c, "pricing_title"))}</h2><p class="fx-lead" style="margin-top:16px">${escapeWebsiteHtml(fxText(c, "pricing_text"))}</p><div class="hv-vslider" id="vslider"><p class="hv-vlabel" id="vlabel">Expected monthly website visitors</p><div class="hv-vbox"><input type="range" id="vrange" min="0" max="8" step="1" value="0" aria-labelledby="vlabel" aria-valuetext="0 visitors"><div class="hv-vticks" aria-hidden="true">${["0", "5", "10", "25", "50", "100", "250", "500", "1000+"].map((t, i) => `<span style="--i:${i}">${t}</span>`).join("")}</div></div></div></div><div class="fx-plans-wrap" data-plans-carousel><div class="fx-plans-view"><div class="fx-plans">${plans}</div></div></div><div class="hv-pnav" id="pnav"><button class="hv-ar" type="button" id="pprev" aria-label="Previous plan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><div class="hv-pdots" id="pdots" role="group" aria-label="Choose plan"></div><button class="hv-ar" type="button" id="pnext" aria-label="Next plan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><p class="fx-fine hv-payg"><strong>Pay as you go</strong> can be switched on or off at any time on any paid plan. Once you go over your monthly conversations, every extra 5 conversations costs ${FX_PAYG[currency] || FX_PAYG.USD}.</p><div class="hv-tokens"><h3>How conversations are counted</h3><p>Every 1,000 tokens used in the chat counts as 1 conversation. A token is a small piece of a word, and we count both what your visitor types and what your chatbot replies. A typical visitor question is only about 7 words and a typical chatbot answer about 32 words, so <strong>1,000 tokens covers roughly 4 back-and-forth questions and answers</strong>. The website information your chatbot reads behind the scenes is not counted, and ready-made answers to your common starter questions use none.</p></div><p class="fx-fine">Prices in ${FX_CURRENCIES[currency] ? FX_CURRENCIES[currency].label : FX_CURRENCIES.USD.label}. Conversation allowances reset on the 1st of each month.</p></div></section>`;
   }
   __name(fxPricing, "fxPricing");
   function fxFaq(c) {
@@ -9788,7 +9789,7 @@ async function showDashboard(request, env) {
         COALESCE(cs.popular_questions_json,'[]') AS popular_questions_json,COALESCE(cs.default_size,'large') AS default_size,
         COALESCE(cs.allow_files,1) AS allow_files,COALESCE(cs.allow_voice,1) AS allow_voice,COALESCE(cs.ui_settings_json,'{}') AS ui_settings_json,
         CASE WHEN tpo.user_id IS NOT NULL THEN tpo.plan_code WHEN s.status IN ('active','trialing') THEN COALESCE(NULLIF(s.plan_code,'starter'),'free') ELSE 'free' END AS plan_code,
-        (SELECT CAST(COALESCE(SUM(m.output_tokens),0) / ${CONVERSATION_OUTPUT_TOKENS} AS INTEGER)
+        (SELECT CAST(COALESCE(SUM(${CONVERSATION_TOKENS_SQL}),0) / ${CONVERSATION_OUTPUT_TOKENS} AS INTEGER)
          FROM messages m JOIN conversations mc ON mc.id=m.conversation_id
          WHERE mc.chatbot_id=c.id AND m.created_at>=?) AS conversations_used,
         (SELECT COUNT(*) FROM leads l WHERE l.chatbot_id=c.id) AS lead_count,
