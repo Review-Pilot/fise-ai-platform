@@ -217,3 +217,5 @@ body.app-auth .auth-card .lead{margin:0 0 22px}
 .dash-switcher a.is-active{border-color:var(--ink);background:var(--ink);color:#fff!important}
 .dash-switcher .dash-switcher-new{border-style:dashed}
 .dash-switcher .dash-switcher-new.is-active{border-style:solid}
+
+body.app .dash-action-grid>a:last-child:nth-child(odd){grid-column:1/-1!important}

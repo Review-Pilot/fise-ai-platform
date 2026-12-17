@@ -7,11 +7,10 @@ const TABS = [
   ["new", "What\u2019s new", "Recent improvements, shipped to every assistant.", null]
 ];
 export function homeHero(t, esc, news) {
-  return `<section class="hv-hero" aria-labelledby="fx-hero-title"><div class="hv-bloom" aria-hidden="true"><i></i><i></i><i></i></div>
+  return `<section class="hv-hero" aria-labelledby="fx-hero-title">
 <div class="fx-container hv-hero-grid">
 <div>
-<a class="hv-badge-new" href="#insights"><b>NEW</b>${esc(news[0].title)}</a>
-<h1 id="fx-hero-title">${esc(t("hero_title"))}</h1>
+<h1 id="fx-hero-title"><mark class="hv-hl-w">AI website assistant</mark> for service businesses</h1>
 <p class="hv-sub">${esc(t("hero_text"))}</p>
 <div class="hv-hero-ctas"><a class="fx-btn fx-btn-primary" href="/login?mode=signup">Start free <span class="fx-arrow" aria-hidden="true">→</span></a><a class="fx-btn fx-btn-secondary" href="#install">Watch the demo</a></div>
 <p class="hv-note">Free plan · no card required</p>
@@ -44,17 +43,18 @@ export function homeStory(t, esc) {
 <div class="hv-ubtn">Continue to website scan</div>
 <div class="hv-scan"><b>Scanning your website</b> · reading up to 100 public pages<div><i></i></div></div></div>
 
-<div class="hv-scene" data-i="1"><div class="hv-u-k">Customise and launch</div><div class="hv-u-t">Make it yours</div><p class="hv-u-s">Set the name, colour, greeting and tone. Preview every change live.</p>
-<div class="hv-fld"><label>Opening message</label><div><span class="hv-ty" style="--n:25;--dl:.2s">Hi! How can I help you today?</span></div></div>
-<div class="hv-row2"><div class="hv-fld"><label>Tone</label><div>Professional</div></div><div class="hv-fld"><label>Brand colour</label><div style="background:#fff"><span class="hv-sw"><i></i><i></i><i></i><i></i></span></div></div></div>
-<div class="hv-mini">Message Assistant…<u><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg></u></div></div>
+<div class="hv-scene hv-vid" data-i="1"><div class="hv-u-k">Customise and launch</div><div class="hv-u-t">Pick the chatbot you like</div>
+<video class="hv-sv" muted loop playsinline preload="none" poster="/fise-step-version.jpg" data-src="/fise-step-version.mp4?v=1" aria-label="Choosing Version 2 in the Fise chatbot designer"></video></div>
 
-<div class="hv-scene" data-i="2"><div class="hv-u-k">Installation &amp; technical info</div><div class="hv-u-t">Paste one line</div><p class="hv-u-s">Add your install code to any website platform.</p>
+<div class="hv-scene hv-vid hv-vid-tall" data-i="2"><div class="hv-u-k">Try it out</div><div class="hv-u-t">Visitors tap a question, Fise answers</div>
+<video class="hv-sv" muted loop playsinline preload="none" poster="/fise-step-question.jpg" data-src="/fise-step-question.mp4?v=1" aria-label="A visitor taps a popular question and the Fise chatbot types its answer"></video></div>
+
+<div class="hv-scene" data-i="3"><div class="hv-u-k">Installation &amp; technical info</div><div class="hv-u-t">Paste one line</div><p class="hv-u-s">Add your install code to any website platform.</p>
 <div class="hv-code">&lt;<em>script</em> <span>src</span>="https://www.fiseai.co.za/widget.js"<br><span>data-chatbot-key</span>="fise_••••••••"&gt;&lt;/<em>script</em>&gt;</div>
 <div class="hv-pf"><span>WordPress</span><span>Wix</span><span>Shopify</span><span>Squarespace</span><span>Hostinger</span></div>
 <div class="hv-live">Your assistant is live on every page</div></div>
 
-<div class="hv-scene" data-i="3"><div class="hv-u-k">Leads</div><div class="hv-u-t">Capture and follow up</div><p class="hv-u-s">Every enquiry arrives with the visitor’s question and contact details.</p>
+<div class="hv-scene" data-i="4"><div class="hv-u-k">Leads</div><div class="hv-u-t">Capture and follow up</div><p class="hv-u-s">Every enquiry arrives with the visitor’s question and contact details.</p>
 <div class="hv-tbl"><div class="hv-tr hv-h"><span>Name</span><span>Contact</span><span>Question</span></div>
 <div class="hv-tr hv-n" style="--dl:.2s"><span>Thandi M.</span><span>thandi@…</span><span>Do you offer airport transfers?</span></div>
 <div class="hv-tr hv-n" style="--dl:1.1s"><span>James P.</span><span>082 555 …</span><span>Can I book a private safari?</span></div>
@@ -64,9 +64,10 @@ export function homeStory(t, esc) {
 
 <ol class="hv-story-steps" id="steps">
 <li class="hv-st hv-on" data-i="0"><span class="hv-no">01</span><h3>${esc(t("step_1_title"))}</h3><p>${esc(t("step_1_text"))}</p><small>Up to 100 pages · files &amp; FAQs welcome</small></li>
-<li class="hv-st" data-i="1"><span class="hv-no">02</span><h3>${esc(t("step_2_title"))}</h3><p>${esc(t("step_2_text"))}</p><small>Name · colour · greeting · tone</small></li>
-<li class="hv-st" data-i="2"><span class="hv-no">03</span><h3>${esc(t("step_3_title"))}</h3><p>${esc(t("step_3_text"))}</p><small>One script tag · no developer needed</small></li>
-<li class="hv-st" data-i="3"><span class="hv-no">04</span><h3>Capture and follow up</h3><p>Leads arrive in your dashboard with the full question, ready for your team to export or email.</p><small>Excel · CSV · JSON · email</small></li>
+<li class="hv-st" data-i="1"><span class="hv-no">02</span><h3>Choose how it looks</h3><p>Pick the chatbot version you like, then add your name, colours and chat button. The preview updates as you go.</p><small>Version 1 or 2 · colour · chat button</small></li>
+<li class="hv-st" data-i="2"><span class="hv-no">03</span><h3>Visitors ask, Fise answers</h3><p>Visitors tap a popular question or type their own, and Fise replies from your own website pages.</p><small>Popular questions · answers from your site</small></li>
+<li class="hv-st" data-i="3"><span class="hv-no">04</span><h3>${esc(t("step_3_title"))}</h3><p>${esc(t("step_3_text"))}</p><small>One script tag · no developer needed</small></li>
+<li class="hv-st" data-i="4"><span class="hv-no">05</span><h3>Capture and follow up</h3><p>Leads arrive in your dashboard with the full question, ready for your team to export or email.</p><small>Excel · CSV · JSON · email</small></li>
 </ol>
 </div></div></section>`;
 }
