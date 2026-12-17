@@ -140,3 +140,6 @@ new IntersectionObserver(function(es){inview=es[0].isIntersecting;if(RM)return;i
 setMode("demo");
 
 })();
+
+/* conversations info circle: smooth-scroll the explainer to the middle of the screen */
+document.querySelectorAll("[data-conv-info]").forEach(function(a){a.addEventListener("click",function(e){var t=document.getElementById("conv-info");if(!t)return;e.preventDefault();var calm=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;t.scrollIntoView({behavior:calm?"auto":"smooth",block:"center"});t.focus({preventScroll:true});t.classList.remove("is-flash");void t.offsetWidth;t.classList.add("is-flash")})});
