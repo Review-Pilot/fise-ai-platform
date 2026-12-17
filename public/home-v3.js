@@ -84,9 +84,9 @@ pcDots();
 /* visitors slider: highlights the matching plan until another plan is hovered */
 var vR=document.getElementById("vrange");
 if(vR){
-var vV=[0,5,10,25,50,100,250,"1000+"],vPlan=[null,"starter","starter","starter","essential","essential","grow","grow"];
+var vV=[0,5,10,25,50,100,250,500,"1000+"],vPlan=[null,"starter","starter","starter","starter","essential","essential","essential","grow"];
 function glow(key){pcC.forEach(function(c){c.classList.toggle("is-glow",!!key&&c.dataset.plan==key)})}
-function vUpd(){var i=+vR.value;vR.style.setProperty("--p",i/7);vR.setAttribute("aria-valuetext",vV[i]+" visitors a month");glow(vPlan[i]);if(vPlan[i]=="grow"&&pcW.__go)pcW.__go(pcMax())}
+function vUpd(){var i=+vR.value;vR.style.setProperty("--p",i/8);vR.setAttribute("aria-valuetext",vV[i]+" visitors a month");glow(vPlan[i]);if(vPlan[i]=="grow"&&pcW.__go)pcW.__go(pcMax())}
 vR.addEventListener("input",vUpd);
 pcC.forEach(function(c){c.addEventListener("pointerenter",function(){if(!c.classList.contains("is-glow"))glow(null)})});
 vUpd();
