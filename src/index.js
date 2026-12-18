@@ -773,12 +773,12 @@ var ScannerModule = /* @__PURE__ */ (() => {
     INSERT INTO crawl_jobs (id,chatbot_id,root_url,status,pages_found,pages_processed,created_at,updated_at)
     VALUES (?,?,?,'queued',0,0,?,?)
   `).bind(jobId, bot.id, bot.website_url, now, now).run();
-    await env.DB.prepare("UPDATE chatbots SET status = 'scanning', updated_at = ? WHERE id = ?").bind(now, bot.id).run();
+    await env.DB.prepare("UPDATE chatbots SET status = CASE WHEN status='ready' THEN 'ready' ELSE 'scanning' END, updated_at = ? WHERE id = ?").bind(now, bot.id).run();
     try {
       await env.SCAN_QUEUE.send({ type: "discover", jobId, chatbotId: bot.id, rootUrl: bot.website_url, vectorStoreId: bot.vector_store_id });
     } catch (error) {
       await env.DB.prepare("UPDATE crawl_jobs SET status='failed',error_message=?,updated_at=? WHERE id=?").bind(String(error?.message || error).slice(0, 500), now, jobId).run();
-      await env.DB.prepare("UPDATE chatbots SET status='setup',updated_at=? WHERE id=?").bind(now, bot.id).run();
+      await env.DB.prepare("UPDATE chatbots SET status=CASE WHEN status='ready' THEN 'ready' ELSE 'setup' END,updated_at=? WHERE id=?").bind(now, bot.id).run();
       return redirect2(dashboardReturnUrl(request, { error: "The website scan could not be queued." }));
     }
     return redirect2(dashboardReturnUrl(request, { scan: "started" }));
@@ -896,7 +896,7 @@ var ScannerModule = /* @__PURE__ */ (() => {
       const completed = await env.DB.prepare("SELECT COUNT(*) AS total FROM knowledge_sources WHERE chatbot_id=? AND status='completed'").bind(body.chatbotId).first();
       const success = Number(completed?.total || 0) > 0;
       await env.DB.prepare("UPDATE crawl_jobs SET status=?,updated_at=? WHERE id=?").bind(success ? "completed" : "failed", now, body.jobId).run();
-      await env.DB.prepare("UPDATE chatbots SET status=?,updated_at=? WHERE id=?").bind(success ? "ready" : "setup", now, body.chatbotId).run();
+      await env.DB.prepare("UPDATE chatbots SET status=CASE WHEN ?='ready' OR status='ready' THEN 'ready' ELSE 'setup' END,updated_at=? WHERE id=?").bind(success ? "ready" : "setup", now, body.chatbotId).run();
     }
   }
   __name(finishSource, "finishSource");
@@ -965,7 +965,7 @@ ${page.text}`;
     const detail = String(error?.message || error).slice(0, 500);
     if (body.type === "discover") {
       await env.DB.prepare("UPDATE crawl_jobs SET status='failed',error_message=?,updated_at=? WHERE id=?").bind(detail, now, body.jobId).run();
-      await env.DB.prepare("UPDATE chatbots SET status='setup',updated_at=? WHERE id=?").bind(now, body.chatbotId).run();
+      await env.DB.prepare("UPDATE chatbots SET status=CASE WHEN status='ready' THEN 'ready' ELSE 'setup' END,updated_at=? WHERE id=?").bind(now, body.chatbotId).run();
     } else {
       await env.DB.prepare("UPDATE crawl_jobs SET error_message=COALESCE(error_message,?),updated_at=? WHERE id=?").bind(detail, now, body.jobId).run();
       await finishSource(env, body, "failed", { title: detail });
@@ -994,6 +994,10 @@ ${page.text}`;
   return { queueHandler: queueHandler2, renderScanControls: renderScanControls2, startWebsiteScan: startWebsiteScan2 };
 })();
 var FISE_WHATS_NEW = [
+  { date: "2026-12-18", label: "Dec 2026", title: "Choose how your chatbot opens", text: "In setup, pick To side, Center or Fullscreen as the opening view and watch a short live preview of a visitor opening the chat." },
+  { date: "2026-12-18", label: "Dec 2026", title: "Update knowledge without redoing setup", text: "Refreshing your website knowledge now only updates what your chatbot knows. Your chatbot, colours and settings stay exactly as they are, and it stays online." },
+  { date: "2026-12-18", label: "Dec 2026", title: "See where visitors come from", text: "Analytics now shows the website or link each visitor arrived from. Visits made through FiseAI itself are no longer counted." },
+  { date: "2026-12-18", label: "Dec 2026", title: "Cleaner popular questions with matching icons", text: "Popular questions stack neatly, line up and carry a relevant icon in both chatbot versions, and text sizes adapt to the side, center and fullscreen views." },
   { date: "2026-09-23", label: "Sep 2026", title: "Shareable full-screen chat links", text: "Send anyone a login-free link that opens your assistant full-screen \u2014 ideal for WhatsApp, email signatures and QR codes." },
   { date: "2026-09-23", label: "Sep 2026", title: "Smarter website scanning", text: "When a site blocks or hides content from crawlers, Fise now renders the page in a real browser so nothing important is missed." },
   { date: "2026-09-23", label: "Sep 2026", title: "More dependable long answers", text: "Detailed questions no longer fail silently \u2014 Fise keeps the useful part of an answer and recovers gracefully." },
@@ -1336,7 +1340,7 @@ var ChatModule = (() => {
       const sp = new URL(request.url).searchParams;
       const vid = String(sp.get("visitor_id") || "").trim().slice(0, 160);
       if (vid.length >= 12 && sp.get("preview") !== "1") {
-        await recordWidgetEvent(env, bot, "load", vid, String(sp.get("page_url") || ""));
+        await recordWidgetEvent(env, bot, "load", vid, String(sp.get("page_url") || ""), String(sp.get("referrer") || ""), new URL(request.url).host);
       }
     }
     const fallbackQuestions = ui.widget_version === "2" ? await tailoredPopularQuestions2(env, bot) : ["What do you offer?", "Plans and pricing", "How does it work?", "Who is it for?"];
@@ -1370,15 +1374,26 @@ var ChatModule = (() => {
   }
   __name(configResponse, "configResponse");
   let widgetEventsReady = false;
-  async function recordWidgetEvent(env, bot, type, visitorId, pageUrl) {
+  function isFiseHostUrl(value, requestHost) {
     try {
+      const host = new URL(String(value || "")).host.toLowerCase();
+      return host === String(requestHost || "").toLowerCase() || host === "fiseai.co.za" || host.endsWith(".fiseai.co.za") || /^fise-ai-.*\.workers\.dev$/.test(host);
+    } catch {
+      return false;
+    }
+  }
+  __name(isFiseHostUrl, "isFiseHostUrl");
+  async function recordWidgetEvent(env, bot, type, visitorId, pageUrl, referrer = "", requestHost = "") {
+    try {
+      if (isFiseHostUrl(pageUrl, requestHost)) return;
       if (!widgetEventsReady) {
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS widget_events (id TEXT PRIMARY KEY,chatbot_id TEXT NOT NULL,visitor_hash TEXT NOT NULL,event_type TEXT NOT NULL,page_url TEXT,created_at TEXT NOT NULL)").run();
         await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_widget_events_bot_created ON widget_events(chatbot_id,event_type,created_at)").run();
+        try { await env.DB.prepare("ALTER TABLE widget_events ADD COLUMN referrer TEXT").run(); } catch {}
         widgetEventsReady = true;
       }
       const visitorHash = await sha256(`${bot.id}|${visitorId}`);
-      await env.DB.prepare("INSERT INTO widget_events (id,chatbot_id,visitor_hash,event_type,page_url,created_at) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), bot.id, visitorHash, type, String(pageUrl || "").slice(0, 500), (/* @__PURE__ */ new Date()).toISOString()).run();
+      await env.DB.prepare("INSERT INTO widget_events (id,chatbot_id,visitor_hash,event_type,page_url,created_at,referrer) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(), bot.id, visitorHash, type, String(pageUrl || "").slice(0, 500), (/* @__PURE__ */ new Date()).toISOString(), String(referrer || "").slice(0, 300)).run();
       await bumpAnalyticsPulse(env, bot.id);
     } catch (error) {
       console.warn("widget event not recorded", error?.message || error);
@@ -1400,7 +1415,7 @@ var ChatModule = (() => {
     }
     const visitorId = String(body.visitor_id || "").trim().slice(0, 160);
     if (body.type !== "open" || visitorId.length < 12) return json2({ error: "Invalid event" }, 400, corsHeaders(auth.origin));
-    await recordWidgetEvent(env, bot, "open", visitorId, String(body.page_url || ""));
+    await recordWidgetEvent(env, bot, "open", visitorId, String(body.page_url || ""), "", new URL(request.url).host);
     return json2({ ok: true }, 200, corsHeaders(auth.origin));
   }
   __name(eventResponse, "eventResponse");
@@ -2024,7 +2039,7 @@ Date: ${lead.created_at}`
 
   if (configOverride) { mount(configOverride); return; }
 
-  fetch(api + "/api/widget/config?key=" + encodeURIComponent(key) + "&visitor_id=" + encodeURIComponent(visitor) + "&page_url=" + encodeURIComponent(location.href.slice(0, 500)) + (script.dataset.preview === "1" ? "&preview=1" : ""), { mode: "cors" })
+  fetch(api + "/api/widget/config?key=" + encodeURIComponent(key) + "&visitor_id=" + encodeURIComponent(visitor) + "&page_url=" + encodeURIComponent(location.href.slice(0, 500)) + "&referrer=" + encodeURIComponent((() => { try { const r = document.referrer ? new URL(document.referrer) : null; if (r) return r.host === location.host ? "~internal" : (r.origin + r.pathname).slice(0, 300); const u = new URLSearchParams(location.search).get("utm_source"); return u ? "utm_source:" + u.slice(0, 60) : ""; } catch (e) { return ""; } })()) + (script.dataset.preview === "1" ? "&preview=1" : ""), { mode: "cors" })
     .then((response) => response.ok ? response.json() : Promise.reject(new Error("Unavailable")))
     .then((config) => mount(config))
     .catch((error) => console.warn("Fise widget:", error.message));
@@ -2106,6 +2121,12 @@ Date: ${lead.created_at}`
         .messages,.history-view{grid-area:2/1}.composer-wrap{grid-area:3/1}
         .questions{width:min(calc(100% - 24px),560px);margin:0 auto 10px;padding:12px 0 4px;border:0;box-shadow:none;background:transparent}
         .panel.started .questions,.panel.history .questions{display:none}
+        .question{gap:9px;justify-content:flex-start}.question-icon{width:17px;height:17px;flex:0 0 17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.question-label{min-width:0;flex:1 1 auto}
+        .question-grid.stack{grid-template-columns:minmax(0,1fr);width:min(100%,400px);margin:0 auto}.question-grid.stack .question{min-height:42px;padding:8px 13px}
+        .composer-wrap{padding:8px 11px 5px}.composer{border-radius:15px}.input{min-height:44px;max-height:90px;padding:10px 13px 2px;font-size:12.5px}.composer-actions{padding:3px 6px 5px}.tool{width:30px;height:30px;border-radius:9px}.tool svg{width:16px;height:16px}.send{width:38px;height:31px;border-radius:10px}.send svg{width:16px;height:16px}.powered{padding:5px 0 0;font-size:10px}
+        .panel.standard .head{min-height:100px}.panel.standard .identity{top:70px}.panel.standard .history-trigger{height:36px;min-width:120px}.panel.standard .generic-chat-icon{width:40px;height:40px}.panel.standard .bubble{font-size:12.5px}
+        .panel.large .head,.panel.fullscreen .head{min-height:84px}.panel.large .identity,.panel.fullscreen .identity{top:61px;gap:9px}.panel.large .generic-chat-icon,.panel.fullscreen .generic-chat-icon{width:34px;height:34px;border-width:2.5px;border-radius:11px}.panel.large .generic-chat-icon svg,.panel.fullscreen .generic-chat-icon svg{width:22px;height:21px}.panel.large .head strong,.panel.large .head small,.panel.fullscreen .head strong,.panel.fullscreen .head small{font-size:13.5px}.panel.large .history-trigger,.panel.fullscreen .history-trigger{height:32px;min-width:112px;top:8px;border-width:2.5px;font-size:12px}.panel.large .head-control,.panel.fullscreen .head-control{width:34px;height:34px}.panel.large .head-tools,.panel.fullscreen .head-tools{top:8px}
+        .panel.large .bubble,.panel.fullscreen .bubble{font-size:14.5px;line-height:1.55;padding:12px 16px;max-width:80%}.panel.large .messages,.panel.fullscreen .messages{padding:20px 26px}.panel.large .question,.panel.fullscreen .question{font-size:13px}.panel.large .input,.panel.fullscreen .input{font-size:14px}.panel.large .date-divider,.panel.fullscreen .date-divider{font-size:12px}
         .history-view{overflow-x:hidden}.history-item{overflow:hidden;gap:10px}.history-copy{flex:1 1 auto;min-width:0;max-width:100%}.history-first,.history-date{display:block;max-width:100%}.history-first{white-space:normal;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}.history-date{margin-top:4px}.history-arrow{flex:0 0 auto}
       </style>
       <div class="callout"${config.show_help_bubble === true ? "" : ' style="display:none"'}>Need help with anything? 👋</div>
@@ -2115,7 +2136,7 @@ Date: ${lead.created_at}`
           <button class="history-trigger" type="button" title="Messages" aria-label="Messages">${CHAT_ICON}<span class="history-label">Messages</span></button>
           <div class="identity"><div class="generic-chat-icon">${CHAT_ICON}</div><div class="identity-copy"><div class="identity-title"><strong>Questions?</strong><small>Chat with ${safe(config.name)}</small></div></div></div>
           <div class="head-tools">
-            <div class="quick-actions"><button class="head-control quick-trigger" type="button" aria-label="Quick actions" aria-expanded="false"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button><div class="quick-menu"><div class="quick-title">Quick actions</div><button type="button" data-size="standard"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></svg>Standard view</button><button type="button" data-size="large"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>Large view</button><button type="button" data-size="fullscreen"><svg viewBox="0 0 24 24"><path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6"/></svg>Fullscreen</button><button type="button" class="new-conversation"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New conversation</button></div></div>
+            <div class="quick-actions"><button class="head-control quick-trigger" type="button" aria-label="Quick actions" aria-expanded="false"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button><div class="quick-menu"><div class="quick-title">Quick actions</div><button type="button" data-size="standard"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><rect x="14.5" y="8" width="4.5" height="9.5" rx="1" fill="currentColor"/></svg>To side</button><button type="button" data-size="large"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><rect x="7.5" y="8" width="9" height="8.5" rx="1" fill="currentColor"/></svg>Center</button><button type="button" data-size="fullscreen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>Fullscreen</button><button type="button" class="new-conversation"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New conversation</button></div></div>
             <button class="head-control close" type="button" aria-label="Close chat"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
           </div>
         </header>
@@ -2197,16 +2218,84 @@ Date: ${lead.created_at}`
     let chunks = [];
     resetMessages(false);
 
-    for (const question of (config.popular_questions || []).slice(0, 6)) {
-      const button = document.createElement("button");
-      button.type = "button"; button.className = "question"; button.textContent = question;
-      button.onclick = () => submitMessage(question); questionGrid.appendChild(button);
+    function questionIcon(value, usedIcons) {
+      const question = String(value || "").toLowerCase();
+      const icons = {
+        tag: '<path d="M20 13 11 22l-9-9V4h9l9 9Z"/><circle cx="7" cy="9" r="1.2"/>',
+        card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
+        coins: '<ellipse cx="9" cy="7" rx="5" ry="2.5"/><path d="M4 7v4c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V7M7 14v3c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-4"/>',
+        briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M3 12h18M10 12v2h4v-2"/>',
+        box: '<path d="m4 7 8-4 8 4-8 4-8-4Z M4 7v10l8 4 8-4V7M12 11v10"/>',
+        list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+        users: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.6V20"/>',
+        person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+        target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+        gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
+        route: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h3a3 3 0 0 0 3-3v-6a3 3 0 0 1 3-3"/>',
+        play: '<circle cx="12" cy="12" r="8"/><path d="m10 8 6 4-6 4V8Z"/>',
+        chat: '<path d="M5 18.5 3.5 21v-5A8 8 0 1 1 7 19.3"/><path d="M8 11h8M8 14h5"/>',
+        phone: '<path d="M7 3h3l1.3 4-2 1.5a15 15 0 0 0 6.2 6.2l1.5-2L21 14v3c0 2.2-1.8 4-4 4A14 14 0 0 1 3 7c0-2.2 1.8-4 4-4Z"/>',
+        mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+        lifebuoy: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="m5.6 5.6 4.3 4.3M14.1 14.1l4.3 4.3M18.4 5.6l-4.3 4.3M9.9 14.1l-4.3 4.3"/>',
+        calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 14h3M13 14h3M8 17h3"/>',
+        clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        pin: '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+        globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.5 3.5 5.5 3.5 9S14.4 18.5 12 21M12 3C9.6 5.5 8.5 8.5 8.5 12S9.6 18.5 12 21"/>',
+        truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
+        building: '<path d="M4 21V5l8-3 8 3v16M8 8h1M8 12h1M8 16h1M15 8h1M15 12h1M15 16h1M10 21v-3h4v3"/>',
+        star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
+        shield: '<path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-5"/>',
+        search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+        trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+        wrench: '<path d="M14.7 6.3a4 4 0 0 0-5 5L3.5 17.5a1.8 1.8 0 0 0 2.5 2.5l6.2-6.2a4 4 0 0 0 5-5l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6Z"/>',
+        bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+        doc: '<path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+        help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>',
+        cart: '<path d="M3 4h3l2 11h10l2-8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+        home: '<path d="M3 11 12 4l9 7v9H3v-9Z"/><path d="M9 20v-6h6v6"/>',
+        heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11Z"/>',
+        sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 17v4M17 19h4"/>',
+        info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+      };
+      const categories = [
+        [/\b(price|prices|pricing|plan|plans|cost|costs|package|packages|subscription|payment|payments|fee|fees|rate|rates|how much|afford|cheap|discount)\b/, ["tag", "card", "coins"]],
+        [/\b(seo|search engine|google|ranking|rank|marketing|advertis\w*|ads|social media|traffic|visibility|growth|grow)\b/, ["search", "trend", "target"]],
+        [/\b(emergency|urgent|24\/7|24 hour|after hours|call.?out)\b/, ["bolt", "clock"]],
+        [/\b(repair\w*|install\w*|fix\w*|maintenance|electric\w*|plumb\w*|servicing|renovat\w*|build\w*|clean\w*)\b/, ["wrench", "gear", "home"]],
+        [/\b(quote|quotes|quotation|estimate|proposal|invoice)\b/, ["doc", "card"]],
+        [/\b(shop|store|buy|purchase|order|orders|cart|checkout|stock)\b/, ["cart", "box"]],
+        [/\b(who is it for|who is this for|who do you|audience|customers|clients|ideal|suitable|target)\b/, ["users", "person", "target"]],
+        [/\b(how does|how do|how it works|process|set ?up|getting started|get started|steps|begin)\b/, ["gear", "route", "play"]],
+        [/\b(hours|opening|open|closing|close|closed)\b/, ["clock", "calendar"]],
+        [/\b(book|booking|appointment|schedule|availability|available|reserve)\b/, ["calendar", "clock"]],
+        [/\b(contact|support|talk|call|speak|message|enquir\w*|inquir\w*|reach|touch|whatsapp)\b/, ["chat", "phone", "mail", "lifebuoy"]],
+        [/\b(email|e-mail)\b/, ["mail", "chat"]],
+        [/\b(where|location|area|areas|address|branch|branches|office|visit|directions|near)\b/, ["pin", "globe"]],
+        [/\b(deliver\w*|shipping|collection|pickup|courier)\b/, ["truck", "pin"]],
+        [/\b(offer|offers|service|services|product|products|solution|solutions|feature|features|provide|what can you|what do you|what you do|specialis\w*)\b/, ["briefcase", "box", "list"]],
+        [/\b(review|reviews|rating|testimonial|testimonials|recommend\w*|reputation|case stud\w*)\b/, ["star", "heart"]],
+        [/\b(safe|secure|security|privacy|protect\w*|guarantee|warranty|insured|insurance)\b/, ["shield"]],
+        [/\b(faq|question|questions|help|assist\w*)\b/, ["help", "lifebuoy"]],
+        [/\b(about|company|business|team|who are you|your story|history|founder)\b/, ["building", "users", "info"]],
+        [/\b(online|website|international|country|countries|web)\b/, ["globe"]]
+      ];
+      const match = categories.find(([pattern]) => pattern.test(question));
+      const pool = match ? match[1].concat(["sparkle", "info", "help", "star"]) : ["sparkle", "info", "help", "star"];
+      const iconName = pool.find((candidate) => !usedIcons.has(candidate)) || pool[0];
+      usedIcons.add(iconName);
+      return `<svg class="question-icon" viewBox="0 0 24 24" aria-hidden="true">${icons[iconName]}</svg>`;
     }
-    if (config.lead_capture) {
+    __name(questionIcon, "questionIcon");
+    const usedQuestionIcons = /* @__PURE__ */ new Set();
+    const addQuestion = (label, onPick) => {
       const button = document.createElement("button");
-      button.type = "button"; button.className = "question"; button.textContent = config.lead_cta_label || "Talk to us";
-      button.onclick = () => showLeadForm(true); questionGrid.appendChild(button);
-    }
+      button.type = "button"; button.className = "question";
+      button.innerHTML = (config.popular_question_icons_enabled === false ? "" : questionIcon(label, usedQuestionIcons)) + '<span class="question-label">' + safe(label) + "</span>";
+      button.onclick = onPick; questionGrid.appendChild(button);
+    };
+    for (const question of (config.popular_questions || []).slice(0, 6)) addQuestion(question, () => submitMessage(question));
+    if (config.lead_capture) addQuestion(config.lead_cta_label || "Talk to us", () => showLeadForm(true));
+    questionGrid.classList.toggle("stack", questionGrid.children.length <= 3);
     if (!questionGrid.children.length) questions.classList.add("hidden");
 
     launcher.onclick = () => { panel.classList.add("open"); callout.style.display = "none"; launcher.style.display = "none"; input.focus(); if (script.dataset.preview !== "1") { try { fetch(api + "/api/widget/event?key=" + encodeURIComponent(key), { method: "POST", mode: "cors", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "open", visitor_id: visitor, page_url: location.href.slice(0, 500) }) }).catch(() => {}); } catch (e) {} } };
@@ -2482,7 +2571,7 @@ Date: ${lead.created_at}`
       mount(configOverride);
       return;
     }
-    fetch(api + "/api/widget/config?key=" + encodeURIComponent(key) + "&visitor_id=" + encodeURIComponent(visitor) + "&page_url=" + encodeURIComponent(location.href.slice(0, 500)) + (script.dataset.preview === "1" ? "&preview=1" : ""), { mode: "cors" }).then((response2) => response2.ok ? response2.json() : Promise.reject(new Error("Unavailable"))).then((config) => mount(config)).catch((error) => console.warn("Fise widget:", error.message));
+    fetch(api + "/api/widget/config?key=" + encodeURIComponent(key) + "&visitor_id=" + encodeURIComponent(visitor) + "&page_url=" + encodeURIComponent(location.href.slice(0, 500)) + "&referrer=" + encodeURIComponent((() => { try { const r = document.referrer ? new URL(document.referrer) : null; if (r) return r.host === location.host ? "~internal" : (r.origin + r.pathname).slice(0, 300); const u = new URLSearchParams(location.search).get("utm_source"); return u ? "utm_source:" + u.slice(0, 60) : ""; } catch (e) { return ""; } })()) + (script.dataset.preview === "1" ? "&preview=1" : ""), { mode: "cors" }).then((response2) => response2.ok ? response2.json() : Promise.reject(new Error("Unavailable"))).then((config) => mount(config)).catch((error) => console.warn("Fise widget:", error.message));
     function mount(config) {
       const host = document.createElement("div");
       host.id = "fise-chat-widget";
@@ -2506,6 +2595,9 @@ Date: ${lead.created_at}`
         .powered{padding:7px 0 1px;background:transparent;text-align:center;color:#0a0a0a;font-size:11px;font-weight:800;line-height:1.2}.powered strong{font-weight:800}.powered a{color:inherit;text-decoration:none;cursor:pointer}.powered a:hover,.powered a:focus-visible{text-decoration:underline}.lead-card{width:min(100%,560px);padding:17px;border:1.5px solid #c7cbd1;border-radius:16px;background:#fff;box-shadow:0 9px 24px rgba(10,10,10,.09)}.lead-card h3{margin:0 0 5px;font:850 16px inherit}.lead-card p{margin:0 0 12px;color:#676d77;font:500 11px/1.45 inherit}.lead-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.lead-grid .wide{grid-column:1/-1}.lead-card label{display:block;margin-bottom:5px;font:750 10px inherit}.lead-card input,.lead-card textarea{width:100%;padding:10px;border:1px solid #d1d1d1;border-radius:9px;outline:none}.lead-card input:focus,.lead-card textarea:focus{border-color:#8d939c;box-shadow:0 0 0 3px rgba(10,10,10,.07)}.lead-card textarea{min-height:70px;resize:vertical}.lead-submit{margin-top:10px;padding:11px 14px;border:0;border-radius:9px;color:#fff;background:#0a0a0a;cursor:pointer;font:800 11px inherit}.hidden{display:none!important}
         @media(max-width:700px){.panel.standard,.panel.large,.panel.fullscreen{inset:8px;width:auto;height:auto;max-height:none;transform:none;border-radius:17px}.head{grid-template-columns:auto 1fr auto;gap:5px;padding:8px}.history-trigger{min-width:0;padding:0 7px}.history-trigger span{display:none}.identity strong{max-width:150px;font-size:14px}.view-tools{gap:0}.view-control{width:34px}.messages{padding:14px}.daily-intro{padding:18px 6px}.daily-intro-video-shell{width:min(100%,470px)}.daily-intro-text,.welcome h2{font-size:24px}.question-grid,.standard .question-grid{grid-template-columns:1fr}.welcome{padding:14px 0}.bubble{max-width:94%}.tool span{display:none}.tool{width:36px;padding:0;justify-content:center}.lead-grid{grid-template-columns:1fr}.lead-grid .wide{grid-column:auto}.callout{right:14px;bottom:96px}.launcher{right:14px;bottom:14px;width:64px;height:64px}}@media(prefers-reduced-motion:reduce){.launcher:hover,.row,.daily-intro-text.typing:after,.intro-continue.ready,.welcome.animating .reveal-item{animation:none}.panel,.question,.powered a{transition:none}.welcome.animating .reveal-item{opacity:1}.daily-intro-video-shell,.daily-intro-video{transition:none}}
         .launcher.smiley{width:56px;height:56px;padding:0;border:0;border-radius:50%;overflow:visible;box-shadow:0 6px 18px rgba(10,10,10,.24);transition:transform .18s,box-shadow .18s}.launcher.smiley svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}.launcher.smiley.light{color:#0a0a0a;background:#fff;box-shadow:0 6px 18px rgba(10,10,10,.24),0 0 0 1px rgba(10,10,10,.1)}.launcher.smiley.dark{color:#fff;background:#0a0a0a}.launcher.smiley:hover{animation:none;transform:translateY(-3px) scale(1.04);box-shadow:0 9px 22px rgba(10,10,10,.28)}.callout.smiley-callout{bottom:88px;border-width:1.5px}
+        .question-grid.stack{grid-template-columns:minmax(0,1fr);width:min(100%,400px);margin:0 auto}.question-grid.stack .question{min-height:44px;padding:9px 14px}.question-icon{display:block}
+        .panel.standard .bubble{font-size:12.5px;padding:11px 13px}.panel.standard .messages{padding:16px}.panel.standard .welcome h2{font-size:21px;margin-bottom:14px}.panel.standard .head{min-height:52px}.panel.standard .input{font-size:12.5px}
+        .panel.large .head,.panel.fullscreen .head{min-height:50px;padding-top:7px;padding-bottom:7px}.panel.large .identity strong,.panel.fullscreen .identity strong{font-size:15px}.panel.large .bubble,.panel.fullscreen .bubble{font-size:14.5px;line-height:1.6;padding:14px 17px}.panel.large .welcome h2,.panel.fullscreen .welcome h2{font-size:26px}.panel.large .question,.panel.fullscreen .question{font-size:13px}.panel.large .input,.panel.fullscreen .input{font-size:14.5px}.panel.large .messages,.panel.fullscreen .messages{padding:20px 26px}
         ${String(config.widget_css || "").replace(/<\/?style\b[^>]*>/gi, "").replace(/@import\b[^;]*;?/gi, "")}
       </style>
       <div class="callout${v2Smiley ? " smiley-callout" : ""}"${config.show_help_bubble === true ? "" : ' style="display:none"'}>Ask ${name} for help</div>
@@ -2515,9 +2607,9 @@ Date: ${lead.created_at}`
           <button class="history-trigger" type="button" title="New chat and chat history" aria-label="New chat and chat history"><span>New chat</span><svg viewBox="0 0 24 24"><path d="m7 9 5 5 5-5"/></svg></button>
           <div class="identity"><strong>${name}</strong></div>
           <div class="view-tools">
-            <button class="view-control" type="button" data-size="standard" title="Standard" aria-label="Standard view"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16" rx="2"/></svg></button>
-            <button class="view-control" type="button" data-size="large" title="Large" aria-label="Large view"><svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="2"/></svg></button>
-            <button class="view-control" type="button" data-size="fullscreen" title="Full screen" aria-label="Full-screen view"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
+            <button class="view-control" type="button" data-size="standard" title="To side" aria-label="To side"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><rect x="14.5" y="8" width="4.5" height="9.5" rx="1" fill="currentColor"/></svg></button>
+            <button class="view-control" type="button" data-size="large" title="Center" aria-label="Center"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><rect x="7.5" y="8" width="9" height="8.5" rx="1" fill="currentColor"/></svg></button>
+            <button class="view-control" type="button" data-size="fullscreen" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
             <button class="view-control close" type="button" title="Close" aria-label="Close chat"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           </div>
         </header>
@@ -2623,6 +2715,7 @@ Date: ${lead.created_at}`
           button.onclick = () => showLeadForm(true);
           grid.appendChild(button);
         }
+        grid.classList.toggle("stack", grid.children.length <= 3);
         messages.appendChild(welcome);
       }
       __name(renderWelcome, "renderWelcome");
@@ -2736,6 +2829,7 @@ Date: ${lead.created_at}`
           play: '<circle cx="12" cy="12" r="8"/><path d="m10 8 6 4-6 4V8Z"/>',
           chat: '<path d="M5 18.5 3.5 21v-5A8 8 0 1 1 7 19.3"/><path d="M8 11h8M8 14h5"/>',
           phone: '<path d="M7 3h3l1.3 4-2 1.5a15 15 0 0 0 6.2 6.2l1.5-2L21 14v3c0 2.2-1.8 4-4 4A14 14 0 0 1 3 7c0-2.2 1.8-4 4-4Z"/>',
+          mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
           lifebuoy: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="m5.6 5.6 4.3 4.3M14.1 14.1l4.3 4.3M18.4 5.6l-4.3 4.3M9.9 14.1l-4.3 4.3"/>',
           calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 14h3M13 14h3M8 17h3"/>',
           clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -2744,26 +2838,44 @@ Date: ${lead.created_at}`
           truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
           building: '<path d="M4 21V5l8-3 8 3v16M8 8h1M8 12h1M8 16h1M15 8h1M15 12h1M15 16h1M10 21v-3h4v3"/>',
           star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
-          shield: '<path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-5"/>'
+          shield: '<path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-5"/>',
+          search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+          trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+          wrench: '<path d="M14.7 6.3a4 4 0 0 0-5 5L3.5 17.5a1.8 1.8 0 0 0 2.5 2.5l6.2-6.2a4 4 0 0 0 5-5l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6Z"/>',
+          bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+          doc: '<path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+          help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>',
+          cart: '<path d="M3 4h3l2 11h10l2-8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+          home: '<path d="M3 11 12 4l9 7v9H3v-9Z"/><path d="M9 20v-6h6v6"/>',
+          heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11Z"/>',
+          sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 17v4M17 19h4"/>',
+          info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
         };
         const categories = [
-          [/price|pricing|plan|cost|package|subscription|payment|fee|rate/, ["tag", "card", "coins"]],
-          [/offer|service|product|solution|feature|provide|what (?:can|do) (?:you|we)|what you do/, ["briefcase", "box", "list"]],
-          [/who.*for|audience|customer|client|ideal|suitable|target/, ["users", "person", "target"]],
-          [/how.*work|process|setup|start|begin|steps|getting started/, ["gear", "route", "play"]],
-          [/contact|support|talk|help|call|speak|message|enquir/, ["chat", "phone", "lifebuoy"]],
-          [/book|appointment|schedule|availability|available/, ["calendar", "clock"]],
-          [/where|location|area|address|branch|office|visit/, ["pin", "globe"]],
-          [/deliver|shipping|collection|pickup/, ["truck", "pin"]],
-          [/about|company|business|team|who are you|your story/, ["building", "users"]],
-          [/review|rating|testimonial|recommend/, ["star"]],
-          [/safe|secure|security|privacy|protect|guarantee/, ["shield"]],
-          [/online|website|international|country|countries/, ["globe"]]
+          [/\b(price|prices|pricing|plan|plans|cost|costs|package|packages|subscription|payment|payments|fee|fees|rate|rates|how much|afford|cheap|discount)\b/, ["tag", "card", "coins"]],
+          [/\b(seo|search engine|google|ranking|rank|marketing|advertis\w*|ads|social media|traffic|visibility|growth|grow)\b/, ["search", "trend", "target"]],
+          [/\b(emergency|urgent|24\/7|24 hour|after hours|call.?out)\b/, ["bolt", "clock"]],
+          [/\b(repair\w*|install\w*|fix\w*|maintenance|electric\w*|plumb\w*|servicing|renovat\w*|build\w*|clean\w*)\b/, ["wrench", "gear", "home"]],
+          [/\b(quote|quotes|quotation|estimate|proposal|invoice)\b/, ["doc", "card"]],
+          [/\b(shop|store|buy|purchase|order|orders|cart|checkout|stock)\b/, ["cart", "box"]],
+          [/\b(who is it for|who is this for|who do you|audience|customers|clients|ideal|suitable|target)\b/, ["users", "person", "target"]],
+          [/\b(how does|how do|how it works|process|set ?up|getting started|get started|steps|begin)\b/, ["gear", "route", "play"]],
+          [/\b(hours|opening|open|closing|close|closed)\b/, ["clock", "calendar"]],
+          [/\b(book|booking|appointment|schedule|availability|available|reserve)\b/, ["calendar", "clock"]],
+          [/\b(contact|support|talk|call|speak|message|enquir\w*|inquir\w*|reach|touch|whatsapp)\b/, ["chat", "phone", "mail", "lifebuoy"]],
+          [/\b(email|e-mail)\b/, ["mail", "chat"]],
+          [/\b(where|location|area|areas|address|branch|branches|office|visit|directions|near)\b/, ["pin", "globe"]],
+          [/\b(deliver\w*|shipping|collection|pickup|courier)\b/, ["truck", "pin"]],
+          [/\b(offer|offers|service|services|product|products|solution|solutions|feature|features|provide|what can you|what do you|what you do|specialis\w*)\b/, ["briefcase", "box", "list"]],
+          [/\b(review|reviews|rating|testimonial|testimonials|recommend\w*|reputation|case stud\w*)\b/, ["star", "heart"]],
+          [/\b(safe|secure|security|privacy|protect\w*|guarantee|warranty|insured|insurance)\b/, ["shield"]],
+          [/\b(faq|question|questions|help|assist\w*)\b/, ["help", "lifebuoy"]],
+          [/\b(about|company|business|team|who are you|your story|history|founder)\b/, ["building", "users", "info"]],
+          [/\b(online|website|international|country|countries|web)\b/, ["globe"]]
         ];
         const match = categories.find(([pattern]) => pattern.test(question));
-        if (!match) return "";
-        const iconName = match[1].find((candidate) => !usedIcons.has(candidate));
-        if (!iconName) return "";
+        const pool = match ? match[1].concat(["sparkle", "info", "help", "star"]) : ["sparkle", "info", "help", "star"];
+        const iconName = pool.find((candidate) => !usedIcons.has(candidate)) || pool[0];
         usedIcons.add(iconName);
         return `<svg class="question-icon" viewBox="0 0 24 24" aria-hidden="true">${icons[iconName]}</svg>`;
       }
@@ -3345,7 +3457,7 @@ var WebsiteModule = (() => {
     nav_signin_enabled: "true",
     hero_eyebrow: "A better first response",
     hero_title: "Every website visitor, answered in seconds.",
-    hero_text: "Fise learns your business from your website and files, then answers questions, guides visitors and captures qualified leads \u2014 around the clock, in your brand.",
+    hero_text: "FiseAI learns your business from your website and files, then answers questions, guides visitors and captures qualified leads \u2014 around the clock, in your brand.",
     primary_cta: "Try the live demo",
     secondary_cta: "See pricing",
     benefit_title: "Everything a great first response needs.",
@@ -5610,7 +5722,7 @@ var WebsiteModule = (() => {
     return String.raw`(()=>{const main=document.querySelector('main');if(!main||!main.querySelector('.reference-hero'))return;const headline=main.querySelector('.reference-hero h1');if(headline)headline.innerHTML='<span class="hero-line"><span class="hero-stat">82% of visitors</span> lose interest</span><span class="hero-line">due to unanswered questions</span>';main.querySelector('.hero-trust span:last-child')?.remove();['.features-section','.customer-stories','.demo-section','.pricing-section','.steps-section','.closing-section'].forEach(selector=>{const section=main.querySelector(selector);if(section)main.appendChild(section)})})();`;
   }
   __name(requestedJavascript, "requestedJavascript");
-  const FX_ASSET_VERSION = "20261217-fx22";
+  const FX_ASSET_VERSION = "20261218-fx23";
   const FX_SITE_NAME = "Fise AI";
   function fxText(c, key) {
     const value = String(c && c[key] != null ? c[key] : "").trim() || String(WEBSITE_DEFAULTS[key] || "");
@@ -10864,6 +10976,7 @@ async function ensureAnalyticsTables(env) {
   try {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS widget_events (id TEXT PRIMARY KEY,chatbot_id TEXT NOT NULL,visitor_hash TEXT NOT NULL,event_type TEXT NOT NULL,page_url TEXT,created_at TEXT NOT NULL)").run();
     await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_widget_events_bot_created ON widget_events(chatbot_id,event_type,created_at)").run();
+    try { await env.DB.prepare("ALTER TABLE widget_events ADD COLUMN referrer TEXT").run(); } catch {}
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS analytics_pulse (chatbot_id TEXT PRIMARY KEY,ts INTEGER NOT NULL)").run();
     analyticsPulseReady = true;
   } catch {
@@ -10896,8 +11009,19 @@ function analyticsRangeLabel(range) {
   return `${f(range.since)} – ${f(range.until)}`;
 }
 __name(analyticsRangeLabel, "analyticsRangeLabel");
-async function analyticsData(env, chatbotId, range) {
+function fiseExcludeSql(column, requestHost = "") {
+  const hosts = ["fiseai.co.za", "www.fiseai.co.za"];
+  const own = String(requestHost || "").toLowerCase().replace(/[^a-z0-9.:-]/g, "");
+  if (own) hosts.push(own);
+  const parts = [];
+  for (const host of hosts) parts.push(`(lower(${column})||'/') LIKE '%://${host}/%'`, `(lower(${column})||'/') LIKE '%://${host}:%'`);
+  parts.push(`(lower(${column})||'/') LIKE '%://%.fiseai.co.za/%'`, `(lower(${column})||'/') LIKE '%://fise-ai-%.workers.dev/%'`);
+  return `AND (${column} IS NULL OR ${column}='' OR NOT (${parts.join(" OR ")}))`;
+}
+__name(fiseExcludeSql, "fiseExcludeSql");
+async function analyticsData(env, chatbotId, range, requestHost = "") {
   await ensureAnalyticsTables(env);
+  const xe = (column) => fiseExcludeSql(column, requestHost);
   const since = range.since.toISOString();
   const until = range.until.toISOString();
   const sinceSec = Math.floor(range.since.getTime() / 1e3);
@@ -10918,34 +11042,35 @@ async function analyticsData(env, chatbotId, range) {
     }
   };
   const W = [chatbotId, since, until];
-  const loads = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='load' AND created_at>=? AND created_at<=?) AS page_loads,
-      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND created_at>=? AND created_at<=?
-        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=?)) AS visitors`, ...W, ...W, ...W);
-  const opens = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=? AND created_at<=?) AS opens,
-      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=? AND created_at<=?
-        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=?)) AS openers`, ...W, ...W, ...W);
+  const loads = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='load' AND created_at>=? AND created_at<=? ${xe("page_url")}) AS page_loads,
+      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND created_at>=? AND created_at<=? ${xe("page_url")}
+        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? ${xe("c.page_url")})) AS visitors`, ...W, ...W, ...W);
+  const opens = await one(`SELECT (SELECT COUNT(*) FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=? AND created_at<=? ${xe("page_url")}) AS opens,
+      (SELECT COUNT(*) FROM (SELECT visitor_hash AS v FROM widget_events WHERE chatbot_id=? AND event_type='open' AND created_at>=? AND created_at<=? ${xe("page_url")}
+        UNION SELECT c.visitor_id_hash FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? ${xe("c.page_url")})) AS openers`, ...W, ...W, ...W);
   const askers = await one(`SELECT COUNT(*) AS asked, COALESCE(SUM(CASE WHEN n>=2 THEN 1 ELSE 0 END),0) AS multi FROM (
       SELECT c.visitor_id_hash AS v, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
-      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? GROUP BY c.visitor_id_hash)`, ...W);
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? ${xe("c.page_url")} GROUP BY c.visitor_id_hash)`, ...W);
   const convo = await one(`SELECT COUNT(DISTINCT c.id) AS conversations, COUNT(m.id) AS questions FROM conversations c JOIN messages m ON m.conversation_id=c.id AND m.role='user'
-      WHERE c.chatbot_id=? AND m.created_at>=? AND m.created_at<=?`, ...W);
+      WHERE c.chatbot_id=? AND m.created_at>=? AND m.created_at<=? ${xe("c.page_url")}`, ...W);
   const leads = await one("SELECT COUNT(*) AS total FROM leads WHERE chatbot_id=? AND created_at>=? AND created_at<=?", ...W);
   const topQuestions = await many(`SELECT lower(trim(m.content)) AS q, MIN(m.content) AS sample, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
-      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? AND length(trim(m.content))>0 GROUP BY q ORDER BY n DESC, MAX(m.created_at) DESC LIMIT 10`, ...W);
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? AND length(trim(m.content))>0 ${xe("c.page_url")} GROUP BY q ORDER BY n DESC, MAX(m.created_at) DESC LIMIT 10`, ...W);
   const unanswered = await many(`SELECT lower(trim(u.content)) AS q, MIN(u.content) AS sample, COUNT(*) AS n FROM messages a
       JOIN conversations c ON c.id=a.conversation_id
       JOIN messages u ON u.id=(SELECT id FROM messages WHERE conversation_id=a.conversation_id AND role='user' AND created_at<=a.created_at ORDER BY created_at DESC LIMIT 1)
-      WHERE c.chatbot_id=? AND a.role='assistant' AND a.created_at>=? AND a.created_at<=? AND ${ANALYTICS_UNANSWERED_SQL} GROUP BY q ORDER BY n DESC LIMIT 8`, ...W);
+      WHERE c.chatbot_id=? AND a.role='assistant' AND a.created_at>=? AND a.created_at<=? ${xe("c.page_url")} AND ${ANALYTICS_UNANSWERED_SQL} GROUP BY q ORDER BY n DESC LIMIT 8`, ...W);
   const hours = await many(`SELECT CAST(strftime('%H', datetime(m.created_at,'+2 hours')) AS INTEGER) AS h, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
-      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? GROUP BY h`, ...W);
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? ${xe("c.page_url")} GROUP BY h`, ...W);
   const weekdays = await many(`SELECT CAST(strftime('%w', datetime(m.created_at,'+2 hours')) AS INTEGER) AS d, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
-      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? GROUP BY d`, ...W);
-  const pages = await many(`SELECT page_url, COUNT(*) AS n FROM conversations WHERE chatbot_id=? AND created_at>=? AND created_at<=? AND page_url IS NOT NULL AND page_url<>'' GROUP BY page_url ORDER BY n DESC LIMIT 5`, ...W);
-  const seriesLoads = await many(`SELECT CAST((CAST(strftime('%s',created_at) AS INTEGER)-?)/? AS INTEGER) AS b, COUNT(*) AS n FROM widget_events WHERE event_type='load' AND chatbot_id=? AND created_at>=? AND created_at<=? GROUP BY b`, sinceSec, bucketSec, ...W);
+      WHERE c.chatbot_id=? AND m.role='user' AND m.created_at>=? AND m.created_at<=? ${xe("c.page_url")} GROUP BY d`, ...W);
+  const pages = await many(`SELECT page_url, COUNT(*) AS n FROM conversations WHERE chatbot_id=? AND created_at>=? AND created_at<=? AND page_url IS NOT NULL AND page_url<>'' ${xe("page_url")} GROUP BY page_url ORDER BY n DESC LIMIT 5`, ...W);
+  const seriesLoads = await many(`SELECT CAST((CAST(strftime('%s',created_at) AS INTEGER)-?)/? AS INTEGER) AS b, COUNT(*) AS n FROM widget_events WHERE event_type='load' AND chatbot_id=? AND created_at>=? AND created_at<=? ${xe("page_url")} GROUP BY b`, sinceSec, bucketSec, ...W);
   const seriesQuestions = await many(`SELECT CAST((CAST(strftime('%s',m.created_at) AS INTEGER)-?)/? AS INTEGER) AS b, COUNT(*) AS n FROM messages m JOIN conversations c ON c.id=m.conversation_id
-      WHERE m.role='user' AND c.chatbot_id=? AND m.created_at>=? AND m.created_at<=? GROUP BY b`, sinceSec, bucketSec, ...W);
+      WHERE m.role='user' AND c.chatbot_id=? AND m.created_at>=? AND m.created_at<=? ${xe("c.page_url")} GROUP BY b`, sinceSec, bucketSec, ...W);
+  const referrers = await many(`SELECT COALESCE(referrer,'') AS ref, COUNT(DISTINCT visitor_hash) AS visitors, COUNT(*) AS loads FROM widget_events WHERE chatbot_id=? AND event_type='load' AND created_at>=? AND created_at<=? AND (referrer IS NULL OR referrer<>'~internal') ${xe("page_url")} GROUP BY COALESCE(referrer,'') ORDER BY visitors DESC, loads DESC LIMIT 25`, ...W);
   const trackingStart = await one("SELECT MIN(created_at) AS first FROM widget_events WHERE chatbot_id=?", chatbotId);
-  return { loads, opens, askers, convo, leads, topQuestions, unanswered, hours, weekdays, pages, series: { sinceSec, bucketSec, loads: seriesLoads, questions: seriesQuestions }, trackingStart: trackingStart.first || "" };
+  return { referrers, loads, opens, askers, convo, leads, topQuestions, unanswered, hours, weekdays, pages, series: { sinceSec, bucketSec, loads: seriesLoads, questions: seriesQuestions }, trackingStart: trackingStart.first || "" };
 }
 __name(analyticsData, "analyticsData");
 function analyticsChart(series) {
@@ -11017,6 +11142,8 @@ function analyticsPage(bot, d, range) {
   const peakDay = [...dayMap.entries()].sort((a, b) => b[1] - a[1])[0];
   const peak = peakHour && peakHour[1] > 0 ? `Busiest time: ${dayNames[peakDay[0]]}s, around ${String(peakHour[0]).padStart(2, "0")}:00 (South African time).` : "No questions in this period.";
   const pagesList = d.pages.length ? `<ol class="an-list">${d.pages.map((r) => `<li><span>${escapeHtml(String(r.page_url).replace(/^https?:\/\//, "").slice(0, 90))}</span><b>${fmt(r.n)}</b></li>`).join("")}</ol>` : `<p class="an-empty">No conversations in this period.</p>`;
+  const refLabel = (ref) => !ref ? "Direct, or the source wasn't shared (typed address, bookmark, app)" : ref.startsWith("utm_source:") ? `Campaign link: ${ref.slice(11)}` : ref.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const referrersList = d.referrers && d.referrers.length ? `<ol class="an-list">${d.referrers.map((r) => `<li><span>${/^https?:\/\//.test(r.ref) ? `<a href="${escapeHtml(r.ref)}" target="_blank" rel="noopener noreferrer nofollow">${escapeHtml(refLabel(r.ref).slice(0, 110))}</a>` : escapeHtml(refLabel(r.ref).slice(0, 110))}</span><b>${fmt(r.visitors)}</b></li>`).join("")}</ol>` : `<p class="an-empty">No visits in this period yet.</p>`;
   const tracking = d.trackingStart ? `Visitor and open tracking started ${escapeHtml(new Date(d.trackingStart).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "long", year: "numeric" }))}; earlier periods only include questions and leads.` : "Visitor and open tracking starts as soon as visitors load a page that has your chatbot. Previews inside the dashboard are not counted.";
   const label = analyticsRangeLabel(range);
   const presetLinks = ANALYTICS_PRESETS.map((p) => `<a href="?range=${p[0]}" data-range="${p[0]}" class="an-preset${!range.custom && range.key === p[0] ? " is-active" : ""}">${escapeHtml(p[1])}</a>`).join("");
@@ -11064,6 +11191,7 @@ function analyticsPage(bot, d, range) {
         <section class="an-card"><h2>Questions the chatbot couldn't answer</h2><p>Add this information to your chatbot to improve it.</p>${questionList(d.unanswered, "Nothing unanswered in this period.")}</section>
         <section class="an-card"><h2>Busiest hours</h2><p>${escapeHtml(peak)}</p><div class="an-cols">${hourBars}</div></section>
         <section class="an-card"><h2>Busiest days</h2><p>Questions by day of the week.</p><div class="an-cols">${dayBars}</div></section>
+        <section class="an-card wide"><h2>Where your visitors come from</h2><p>The website or link each visitor arrived from, with the number of visitors. Visits made through FiseAI itself (previews, test pages and chat links) are not counted.</p>${referrersList}</section>
         <section class="an-card"><h2>Pages with the most chats</h2><p>Where conversations start.</p>${pagesList}</section>
       </div>
       <p class="an-note">${tracking} Visitors are counted per browser, so someone who clears their browser data may be counted twice.</p>
@@ -11076,7 +11204,7 @@ async function showAnalytics(request, env, chatbotId) {
   const bot = await ownedChatbot(env, user.id, chatbotId);
   if (!bot) return redirect("/dashboard?error=" + encodeURIComponent("Chatbot not found."));
   const range = analyticsRange(new URL(request.url));
-  return htmlResponse(analyticsPage(bot, await analyticsData(env, chatbotId, range), range));
+  return htmlResponse(analyticsPage(bot, await analyticsData(env, chatbotId, range, new URL(request.url).host), range));
 }
 __name(showAnalytics, "showAnalytics");
 async function streamAnalytics(request, env, chatbotId) {
