@@ -36,7 +36,7 @@
     v: null, name: D.name, nameChoice: 'mine', pq: true,
     colour: D.colour, hsl: rgbToHsl(...Object.values(hexToRgb(D.colour))), fmt: 'hex',
     pattern: 'circles', intensity: 55, gradient: true,
-    launcher: 'chat', v2l: 'logo', bubble: false,
+    launcher: 'chat', v2l: 'logo', bubble: false, size: 'large',
     voice: true, files: true, emoji: true
   };
   let idx = 0;
@@ -109,7 +109,7 @@
   function stepList() {
     const list = ['style', 'name', 'questions'];
     if (S.v === '1') list.push('colour', 'header');
-    list.push('features', 'opener');
+    list.push('features', 'opener', 'view');
     return list;
   }
 
@@ -242,7 +242,28 @@
       }
       const bubble = toggle('Help bubble', 'Show “' + (S.v === '1' ? 'Need help with anything?' : 'Ask ' + S.name + ' for help') + '” above the button', S.bubble, (v) => { S.bubble = v; refresh(); });
       bubble.style.marginTop = '18px';
-      return { title: 'Choose your chat button', sub: 'This is the button visitors click to open your chatbot on your website.', body: h('div', {}, grid, bubble), cont: true, last: true };
+      return { title: 'Choose your chat button', sub: 'This is the button visitors click to open your chatbot on your website.', body: h('div', {}, grid, bubble), cont: true };
+    },
+    view() {
+      const grid = h('div', { class: 'stree-opts is-small' });
+      const dark = S.v === '2' ? S.v2l !== 'smiley_white' && S.v2l !== 'smiley_black' ? false : S.v2l === 'smiley_black' : false;
+      const accent = S.v === '1' ? S.colour : (S.v2l === 'smiley_black' ? '#0a0a0a' : S.v2l === 'smiley_white' ? '#ffffff' : '#0a0a0a');
+      const mk = (key, label, sub) => {
+        const demo = h('span', { class: 'stree-demo is-' + key, style: '--ac:' + accent + ';--tc:' + (accent === '#ffffff' ? '#0a0a0a' : '#fff') },
+          h('i', { class: 'd-l1' }), h('i', { class: 'd-l2' }), h('i', { class: 'd-l3' }),
+          h('b', { class: 'd-launch' }),
+          h('span', { class: 'd-panel' }, h('em', { class: 'd-head' }), h('u', {}), h('u', { class: 'short' }), h('u', { class: 'right' }), h('s', {})),
+          h('svg', { class: 'd-cursor', viewBox: '0 0 24 24' }, ''));
+        demo.querySelector('.d-cursor').innerHTML = '<path d="M5 3l14 8-6 2 4 7-3 1.5-4-7-5 4z" fill="#0a0a0a" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>';
+        const o = option({ label, sub, on: S.size === key, shot: demo });
+        o.onclick = () => { S.size = key; choose(grid, o); };
+        return o;
+      };
+      grid.append(
+        mk('standard', 'To side', 'Opens as a tall panel in the corner'),
+        mk('large', 'Center', 'Opens in the middle of the page'),
+        mk('fullscreen', 'Fullscreen', 'Fills the whole screen'));
+      return { title: 'How should it open?', sub: 'Pick the view visitors see when they click your chat button. They can still switch views from the menu inside the chat.', body: grid, cont: true, last: true };
     }
   };
 
@@ -285,7 +306,7 @@
     set('primary_colour', S.colour);
     set('answer_length', D.answerLength || 'short');
     set('formality', 'professional');
-    set('default_size', 'large');
+    set('default_size', S.size);
     set('launcher_style', S.launcher);
     set('v2_launcher', S.v2l);
     set('header_pattern', S.pattern);
