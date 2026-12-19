@@ -5722,7 +5722,7 @@ var WebsiteModule = (() => {
     return String.raw`(()=>{const main=document.querySelector('main');if(!main||!main.querySelector('.reference-hero'))return;const headline=main.querySelector('.reference-hero h1');if(headline)headline.innerHTML='<span class="hero-line"><span class="hero-stat">82% of visitors</span> lose interest</span><span class="hero-line">due to unanswered questions</span>';main.querySelector('.hero-trust span:last-child')?.remove();['.features-section','.customer-stories','.demo-section','.pricing-section','.steps-section','.closing-section'].forEach(selector=>{const section=main.querySelector(selector);if(section)main.appendChild(section)})})();`;
   }
   __name(requestedJavascript, "requestedJavascript");
-  const FX_ASSET_VERSION = "20261218-fx23";
+  const FX_ASSET_VERSION = "20261219-fx24";
   const FX_SITE_NAME = "Fise AI";
   function fxText(c, key) {
     const value = String(c && c[key] != null ? c[key] : "").trim() || String(WEBSITE_DEFAULTS[key] || "");
@@ -5734,7 +5734,7 @@ var WebsiteModule = (() => {
   }
   __name(fxOn, "fxOn");
   function fxLogoMark(size = 26) {
-    return html2`<svg width="${size}" height="${size}" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#0A0A0A"/><path d="M8 18V8h10M8 13h7" stroke="#FAFAFA" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`;
+    return html2`<img src="/favicon.png?v=20261219" width="${size}" height="${size}" alt="" aria-hidden="true">`;
   }
   __name(fxLogoMark, "fxLogoMark");
   function fxLogoImage() {
@@ -5751,7 +5751,7 @@ var WebsiteModule = (() => {
   function fxSeoHead({ title, description, noindex = false, jsonLd = "" }) {
     const canonical = "__FX_CANONICAL__";
     const image = "__FX_ORIGIN__/og-image.png";
-    return html2`<meta name="description" content="${escapeWebsiteHtml(description)}"><link rel="canonical" href="${escapeWebsiteHtml(canonical)}"><meta name="theme-color" content="#FAFAFA"><meta name="color-scheme" content="light">${noindex ? '<meta name="robots" content="noindex,nofollow">' : ""}<meta property="og:type" content="website"><meta property="og:site_name" content="${FX_SITE_NAME}"><meta property="og:title" content="${escapeWebsiteHtml(title)}"><meta property="og:description" content="${escapeWebsiteHtml(description)}"><meta property="og:url" content="${escapeWebsiteHtml(canonical)}"><meta property="og:image" content="${escapeWebsiteHtml(image)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeWebsiteHtml(title)}"><meta name="twitter:description" content="${escapeWebsiteHtml(description)}"><link rel="icon" href="/favicon.png" type="image/png" sizes="256x256"><link rel="apple-touch-icon" href="/apple-touch-icon.png">${jsonLd}`;
+    return html2`<meta name="description" content="${escapeWebsiteHtml(description)}"><link rel="canonical" href="${escapeWebsiteHtml(canonical)}"><meta name="theme-color" content="#FAFAFA"><meta name="color-scheme" content="light">${noindex ? '<meta name="robots" content="noindex,nofollow">' : ""}<meta property="og:type" content="website"><meta property="og:site_name" content="${FX_SITE_NAME}"><meta property="og:title" content="${escapeWebsiteHtml(title)}"><meta property="og:description" content="${escapeWebsiteHtml(description)}"><meta property="og:url" content="${escapeWebsiteHtml(canonical)}"><meta property="og:image" content="${escapeWebsiteHtml(image)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeWebsiteHtml(title)}"><meta name="twitter:description" content="${escapeWebsiteHtml(description)}"><link rel="icon" href="/favicon.png?v=20261219" type="image/png" sizes="256x256"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261219">${jsonLd}`;
   }
   __name(fxSeoHead, "fxSeoHead");
   const FX_PROMO_END = "2027-01-31T23:59:00Z";
@@ -8155,7 +8155,7 @@ function fiseEmailFooter(origin) {
 __name(fiseEmailFooter, "fiseEmailFooter");
 var APP_ASSET_VERSION = "20261217-app7";
 function appHead(title) {
-  return `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#FAFAFA"><title>${escapeHtml(title)} · Fise AI</title><link rel="icon" href="/favicon.png" type="image/png" sizes="256x256"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="preload" href="/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css?v=${APP_ASSET_VERSION}"><link rel="stylesheet" href="/dashboard-v2.css?v=${APP_ASSET_VERSION}">`;
+  return `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#FAFAFA"><title>${escapeHtml(title)} · Fise AI</title><link rel="icon" href="/favicon.png?v=20261219" type="image/png" sizes="256x256"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261219"><link rel="preload" href="/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css?v=${APP_ASSET_VERSION}"><link rel="stylesheet" href="/dashboard-v2.css?v=${APP_ASSET_VERSION}">`;
 }
 __name(appHead, "appHead");
 var APP_ICONS = {
@@ -8195,7 +8195,7 @@ function dashboardAppShell(title, body, options = {}) {
     keyMatch ? link("preview", `/widget/test?key=${keyMatch[1]}`, "Live preview") : "",
     link("help", "/help", "Help centre")
   ].join("");
-  const logo = `<a class="app-logo" href="/" aria-label="Fise AI home"><img src="/favicon.png" width="28" height="28" alt="" aria-hidden="true"><span>Fise</span></a>`;
+  const logo = `<a class="app-logo" href="/" aria-label="Fise AI home"><img src="/favicon.png?v=20261219" width="28" height="28" alt="" aria-hidden="true"><span>Fise</span></a>`;
   return `<!doctype html><html lang="en"><head>${appHead(title)}</head><body class="app"><a class="app-skip" href="#app-main">Skip to content</a><div class="app-layout"><aside class="app-sidebar" id="app-sidebar" aria-label="Dashboard">${logo}<nav class="app-nav" aria-label="Dashboard sections">${nav}</nav><div class="app-sidebar-foot">${options.profileTab ? "" : `<a class="app-nav-link${active === "profile" ? " is-active" : ""}" href="/profile">${appIcon("profile")}<span>My profile</span></a>`}<form method="post" action="/logout"><button class="app-nav-link" type="submit">${appIcon("signout")}<span>Sign out</span></button></form></div></aside><div class="app-scrim" data-app-close hidden></div><div class="app-content"><header class="app-mobilebar">${logo}<button class="app-menu" type="button" aria-controls="app-sidebar" aria-expanded="false" aria-label="Open navigation"><span></span><span></span></button></header><div class="app-main" id="app-main">${body}</div>${fiseLandingFooter()}</div></div><div class="app-toasts" aria-live="polite" aria-atomic="false"></div><script src="/dashboard-v2.js?v=${APP_ASSET_VERSION}" defer><\/script><script src="/website-frame.js" defer><\/script></body></html>`;
 }
 __name(dashboardAppShell, "dashboardAppShell");
@@ -8266,7 +8266,7 @@ async function showProfilePage(request, env, url) {
 }
 __name(showProfilePage, "showProfilePage");
 function authShellPage(title, body) {
-  return `<!doctype html><html lang="en"><head>${appHead(title)}</head><body class="app app-auth"><header class="auth-top"><a class="app-logo" href="/" aria-label="Fise AI home"><img src="/favicon.png" width="28" height="28" alt="" aria-hidden="true"><span>Fise</span></a><a class="auth-back" href="/">← Back to site</a></header>${body}<div class="app-toasts" aria-live="polite"></div><script src="/dashboard-v2.js?v=${APP_ASSET_VERSION}" defer><\/script></body></html>`;
+  return `<!doctype html><html lang="en"><head>${appHead(title)}</head><body class="app app-auth"><header class="auth-top"><a class="app-logo" href="/" aria-label="Fise AI home"><img src="/favicon.png?v=20261219" width="28" height="28" alt="" aria-hidden="true"><span>Fise</span></a><a class="auth-back" href="/">← Back to site</a></header>${body}<div class="app-toasts" aria-live="polite"></div><script src="/dashboard-v2.js?v=${APP_ASSET_VERSION}" defer><\/script></body></html>`;
 }
 __name(authShellPage, "authShellPage");
 function documentPage(title, body) {
