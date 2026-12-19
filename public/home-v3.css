@@ -17,8 +17,8 @@
 .hv-hero-grid{display:grid;grid-template-columns:1fr 1.02fr;gap:56px;align-items:center}
 .hv-badge-new{display:inline-flex;align-items:center;gap:10px;padding:5px 14px 5px 6px;border-radius:999px;background:#fff;border:1px solid var(--hair);font-size:13px;font-weight:500;color:var(--fx-g700);box-shadow:0 1px 2px rgba(10,10,10,.05)}
 .hv-badge-new b{background:var(--fx-ink);color:#fff;border-radius:999px;padding:2px 9px;font-size:11px;letter-spacing:.04em}
-.hv-hero h1{font-size:clamp(40px,5vw,64px);line-height:1.22;font-weight:650;letter-spacing:-.055em;margin:24px 0 22px;text-wrap:balance}
-.hv-hl-w{background:#0a0a0a;color:#fff;padding:0 .16em;margin-left:-.16em;border-radius:.12em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.hv-hero h1{font-size:clamp(40px,5vw,64px);line-height:1.3;font-weight:650;letter-spacing:-.055em;margin:24px 0 22px;text-wrap:balance}
+.hv-hl-w{background:#0a0a0a;color:#fff;padding:0 .16em;margin:0 .1em;display:inline-block;white-space:nowrap;line-height:1.15;border-radius:.12em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .hv-hero .hv-sub{font-size:18.5px;color:var(--fx-g600);max-width:500px;margin:0 0 32px;line-height:1.55}
 .hv-hero-ctas{display:flex;gap:12px;flex-wrap:wrap}
 .hv-hero .hv-note{font-size:13.5px;color:var(--fx-g500);margin:16px 0 0}
