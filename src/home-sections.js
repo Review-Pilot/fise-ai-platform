@@ -10,7 +10,7 @@ export function homeHero(t, esc, news) {
   return `<section class="hv-hero" aria-labelledby="fx-hero-title">
 <div class="fx-container hv-hero-grid">
 <div>
-<h1 id="fx-hero-title"><mark class="hv-hl-w">AI website assistant</mark> for home service businesses</h1>
+<h1 id="fx-hero-title">AI website assistant for <mark class="hv-hl-w">home services</mark></h1>
 <p class="hv-sub">${esc(t("hero_text"))}</p>
 <div class="hv-hero-ctas"><a class="fx-btn fx-btn-primary" href="/login?mode=signup">Start free <span class="fx-arrow" aria-hidden="true">→</span></a><a class="fx-btn fx-btn-secondary" href="#install">Watch the demo</a></div>
 <p class="hv-note">Free plan · no card required</p>
