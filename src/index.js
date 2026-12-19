@@ -1,4 +1,5 @@
 import puppeteer from "@cloudflare/puppeteer";
+import { classifyLeadUrgency, normaliseHour, normaliseTimezone, normaliseWhatsAppNumber, shouldPingOwner, sendWhatsAppLead } from "./lead-routing.js";
 import { homeHero, homeStory, homeProduct, homeInstall, homeBenefits, homeFaq } from "./home-sections.js";
 
 var __freeze = Object.freeze;
@@ -1939,7 +1940,7 @@ ${tone}`;
     }
   }
   __name(validGoogleWebhook, "validGoogleWebhook");
-  async function deliverLead(env, bot, lead) {
+  async function deliverLead(env, bot, lead, urgency = "casual") {
     const webhook = validGoogleWebhook(bot.google_sheets_webhook || "");
     if (webhook) {
       try {
@@ -1947,7 +1948,7 @@ ${tone}`;
           method: "POST",
           redirect: "follow",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ source: "Fise AI", chatbot: bot.name, business: bot.business_name, name: lead.name, email: lead.email, phone: lead.phone, query: lead.enquiry, enquiry: lead.enquiry, date: lead.created_at })
+          body: JSON.stringify({ source: "Fise AI", chatbot: bot.name, business: bot.business_name, name: lead.name, email: lead.email, phone: lead.phone, query: lead.enquiry, enquiry: lead.enquiry, urgency, date: lead.created_at })
         });
         if (!response2.ok) console.error("Google Sheets lead delivery failed", response2.status);
       } catch (error) {
@@ -1963,11 +1964,12 @@ ${tone}`;
           body: JSON.stringify({
             from: "Fise AI Leads <leads@fise.get-found.co.za>",
             to: [destination],
-            subject: `New chatbot lead for ${bot.business_name || bot.name}`,
+            subject: `${urgency === "urgent" ? "URGENT: " : ""}New chatbot lead for ${bot.business_name || bot.name}`,
             text: `Name: ${lead.name}
 Email: ${lead.email}
 Phone: ${lead.phone}
 Query: ${lead.enquiry}
+Urgency: ${urgency}
 Date: ${lead.created_at}`
           })
         });
@@ -1978,6 +1980,16 @@ Date: ${lead.created_at}`
     }
   }
   __name(deliverLead, "deliverLead");
+  async function pingOwnerWhatsApp(env, bot, lead, urgency) {
+    let ui = {};
+    try { ui = JSON.parse(bot.ui_settings_json || "{}"); } catch { ui = {}; }
+    const to = normaliseWhatsAppNumber(ui.lead_whatsapp_number);
+    if (!to) return;
+    const settings = { start: normaliseHour(ui.lead_hours_start, "08:00"), end: normaliseHour(ui.lead_hours_end, "17:00"), timezone: normaliseTimezone(ui.lead_timezone) };
+    if (!shouldPingOwner(urgency, new Date(), settings)) return;
+    await sendWhatsAppLead(env, to, lead, urgency, bot.business_name || bot.name);
+  }
+  __name(pingOwnerWhatsApp, "pingOwnerWhatsApp");
   async function leadResponse(request, env) {
     const key = new URL(request.url).searchParams.get("key") || "";
     const bot = await botForKey(env, key);
@@ -2001,27 +2013,43 @@ Date: ${lead.created_at}`
       enquiry: String(body.enquiry || "").trim().slice(0, 1200),
       created_at: (/* @__PURE__ */ new Date()).toISOString()
     };
-    if (!lead.name || !lead.email || !lead.phone || !lead.enquiry) {
-      return json2({ error: "Complete your name, email, phone number and query" }, 400, corsHeaders(auth.origin));
+    if (!lead.name || !lead.phone || !lead.enquiry) {
+      return json2({ error: "Complete your name, phone number and what you need help with" }, 400, corsHeaders(auth.origin));
     }
+    if (String(body.email || "").trim() && !lead.email) {
+      return json2({ error: "That email address does not look right" }, 400, corsHeaders(auth.origin));
+    }
+    const flaggedUrgent = body.urgent === true || ["on", "1", "true", "yes"].includes(String(body.urgent || "").toLowerCase());
+    const urgency = classifyLeadUrgency(lead.enquiry, flaggedUrgent);
     const conversationId = String(body.conversation_id || "").trim().slice(0, 80);
     let validConversation = null;
     if (conversationId) {
       const row = await env.DB.prepare("SELECT id FROM conversations WHERE id=? AND chatbot_id=?").bind(conversationId, bot.id).first();
       if (row) validConversation = row.id;
     }
+    const leadId = crypto.randomUUID();
     await env.DB.prepare(`
     INSERT INTO leads (id,chatbot_id,conversation_id,name,email,phone,business_name,enquiry,created_at)
     VALUES (?,?,?,?,?,?,?,?,?)
-  `).bind(crypto.randomUUID(), bot.id, validConversation, lead.name, lead.email, lead.phone, lead.business_name, lead.enquiry, lead.created_at).run();
+  `).bind(leadId, bot.id, validConversation, lead.name, lead.email, lead.phone, lead.business_name, lead.enquiry, lead.created_at).run();
+    try {
+      await env.DB.prepare("ALTER TABLE leads ADD COLUMN urgency TEXT").run();
+    } catch {
+    }
+    try {
+      await env.DB.prepare("UPDATE leads SET urgency=? WHERE id=?").bind(urgency, leadId).run();
+    } catch (error) {
+      console.error("Lead urgency save failed", error);
+    }
     await bumpAnalyticsPulse(env, bot.id);
     if (env.SCAN_QUEUE) await env.SCAN_QUEUE.send({
       type: "chatbot_automation",
       chatbotId: bot.id,
       trigger: "lead_captured",
-      payload: { ...lead, conversation_id: validConversation }
+      payload: { ...lead, urgency, conversation_id: validConversation }
     });
-    await deliverLead(env, bot, lead);
+    await deliverLead(env, bot, lead, urgency);
+    await pingOwnerWhatsApp(env, bot, lead, urgency);
     return json2({ ok: true, message: "Thank you. Your details have been sent." }, 200, corsHeaders(auth.origin));
   }
   __name(leadResponse, "leadResponse");
@@ -2433,7 +2461,7 @@ Date: ${lead.created_at}`
       if (existing) { if (autoScroll) existing.scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
       const before = messages.scrollTop; const row = document.createElement("div"); row.className = "row assistant";
       const card = document.createElement("form"); card.className = "lead-card";
-      card.innerHTML = `<h3>${safe(config.lead_cta_label || "Let us help")}</h3><p>Answer these four quick questions and the team can respond directly.</p><div class="lead-grid"><div><label>1. Name *</label><input name="name" maxlength="100" required></div><div><label>2. Email *</label><input name="email" type="email" maxlength="254" required></div><div class="wide"><label>3. Phone *</label><input name="phone" maxlength="50" required></div><div class="wide"><label>4. Your query *</label><textarea name="enquiry" maxlength="1200" required></textarea></div></div><button class="lead-submit">Send my details</button>`;
+      card.innerHTML = `<h3>${safe(config.lead_cta_label || "Let us help")}</h3><p>Tell us what you need and we will get back to you.</p><div class="lead-grid"><div><label>1. Name *</label><input name="name" maxlength="100" required></div><div><label>2. Phone *</label><input name="phone" type="tel" maxlength="50" required></div><div class="wide"><label>3. What do you need help with? *</label><textarea name="enquiry" maxlength="1200" placeholder="E.g. burst geyser in Sandton" required></textarea></div><div class="wide"><label>Email (optional)</label><input name="email" type="email" maxlength="254"></div><div class="wide"><label><input name="urgent" type="checkbox" style="width:auto;margin-right:8px">This is an emergency</label></div></div><button class="lead-submit">Send my details</button>`;
       card.onsubmit = async (event) => {
         event.preventDefault(); const button = card.querySelector(".lead-submit"); button.disabled = true; button.textContent = "Sending…";
         const values = Object.fromEntries(new FormData(card).entries()); values.conversation_id = conversation;
@@ -3064,7 +3092,7 @@ Date: ${lead.created_at}`
         const before = messages.scrollTop, row = document.createElement("div"), card = document.createElement("form");
         row.className = "row assistant";
         card.className = "lead-card";
-        card.innerHTML = `<h3>${safe(config.lead_cta_label || "Let us help")}</h3><p>Answer these four quick questions and the team can respond directly.</p><div class="lead-grid"><div><label>1. Name *</label><input name="name" maxlength="100" required></div><div><label>2. Email *</label><input name="email" type="email" maxlength="254" required></div><div class="wide"><label>3. Phone *</label><input name="phone" maxlength="50" required></div><div class="wide"><label>4. Your query *</label><textarea name="enquiry" maxlength="1200" required></textarea></div></div><button class="lead-submit">Send my details</button>`;
+        card.innerHTML = `<h3>${safe(config.lead_cta_label || "Let us help")}</h3><p>Tell us what you need and we will get back to you.</p><div class="lead-grid"><div><label>1. Name *</label><input name="name" maxlength="100" required></div><div><label>2. Phone *</label><input name="phone" type="tel" maxlength="50" required></div><div class="wide"><label>3. What do you need help with? *</label><textarea name="enquiry" maxlength="1200" placeholder="E.g. burst geyser in Sandton" required></textarea></div><div class="wide"><label>Email (optional)</label><input name="email" type="email" maxlength="254"></div><div class="wide"><label><input name="urgent" type="checkbox" style="width:auto;margin-right:8px">This is an emergency</label></div></div><button class="lead-submit">Send my details</button>`;
         card.onsubmit = async (event) => {
           event.preventDefault();
           const button = card.querySelector(".lead-submit");
@@ -10314,7 +10342,11 @@ function uiSettings(value) {
     launcher_style: parsed.launcher_style === "classic" ? "classic" : "chat",
     allow_emoji: parsed.allow_emoji !== false,
     popular_questions_enabled: parsed.popular_questions_enabled !== false,
-    v2_launcher: ["smiley_white", "smiley_black"].includes(parsed.v2_launcher) ? parsed.v2_launcher : "logo"
+    v2_launcher: ["smiley_white", "smiley_black"].includes(parsed.v2_launcher) ? parsed.v2_launcher : "logo",
+    lead_whatsapp_number: normaliseWhatsAppNumber(parsed.lead_whatsapp_number),
+    lead_hours_start: normaliseHour(parsed.lead_hours_start, "08:00"),
+    lead_hours_end: normaliseHour(parsed.lead_hours_end, "17:00"),
+    lead_timezone: normaliseTimezone(parsed.lead_timezone)
   };
 }
 __name(uiSettings, "uiSettings");
@@ -10435,6 +10467,38 @@ function settingsPage(user, bot, origin, message = "", isError = false, suggeste
                           value="${escapeHtml(bot.google_sheets_webhook)}"
                           placeholder="https://script.google.com/macros/s/.../exec"
                         />
+                        <h3 style="margin-top:18px">WhatsApp alerts</h3>
+                        <p class="fine">
+                          Urgent leads (burst geyser, no power, locked out and similar) always
+                          alert you. Other leads only alert you inside your hours. Every lead is
+                          still saved in the dashboard.
+                        </p>
+                        <label for="lead_whatsapp_number"
+                          >Your WhatsApp number
+                          ${info("Include the country code, for example 27821234567. Message the Fise WhatsApp number once to opt in.")}</label
+                        ><input
+                          id="lead_whatsapp_number"
+                          name="lead_whatsapp_number"
+                          type="tel"
+                          maxlength="20"
+                          value="${escapeHtml(ui.lead_whatsapp_number || "")}"
+                          placeholder="27821234567"
+                        />
+                        <div class="choice-row">
+                          <div>
+                            <label for="lead_hours_start"
+                              >Alerts start
+                              ${info("Non-urgent leads only alert you after this time.")}</label
+                            ><input id="lead_hours_start" name="lead_hours_start" type="time" value="${escapeHtml(ui.lead_hours_start)}" />
+                          </div>
+                          <div>
+                            <label for="lead_hours_end"
+                              >Alerts stop
+                              ${info("Non-urgent leads stop alerting you at this time.")}</label
+                            ><input id="lead_hours_end" name="lead_hours_end" type="time" value="${escapeHtml(ui.lead_hours_end)}" />
+                          </div>
+                        </div>
+                        <input type="hidden" name="lead_timezone" value="${escapeHtml(ui.lead_timezone)}" />
                         <p class="fine">
                           The lead remains stored in Fise even if email or
                           Google Sheets is temporarily unavailable.
@@ -10888,7 +10952,11 @@ async function updateChatbotSettings(request, env, chatbotId) {
     launcher_style: form.get("launcher_style") === "classic" ? "classic" : "chat",
     allow_emoji: form.get("allow_emoji") === "1",
     popular_questions_enabled: form.getAll("popular_questions_enabled").pop() !== "0",
-    v2_launcher: ["logo", "smiley_white", "smiley_black"].includes(String(form.get("v2_launcher"))) ? String(form.get("v2_launcher")) : uiSettings(bot.ui_settings_json).v2_launcher
+    v2_launcher: ["logo", "smiley_white", "smiley_black"].includes(String(form.get("v2_launcher"))) ? String(form.get("v2_launcher")) : uiSettings(bot.ui_settings_json).v2_launcher,
+    lead_whatsapp_number: normaliseWhatsAppNumber(form.get("lead_whatsapp_number")),
+    lead_hours_start: normaliseHour(form.get("lead_hours_start"), "08:00"),
+    lead_hours_end: normaliseHour(form.get("lead_hours_end"), "17:00"),
+    lead_timezone: normaliseTimezone(form.get("lead_timezone"))
   };
   const growth = planHasLeadCapture(bot);
   const leadEnabled = growth && form.get("lead_capture_enabled") === "1" ? 1 : 0;
