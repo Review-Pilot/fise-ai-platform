@@ -3457,7 +3457,7 @@ var WebsiteModule = (() => {
     nav_signin_enabled: "true",
     hero_eyebrow: "A better first response",
     hero_title: "Every website visitor, answered in seconds.",
-    hero_text: "FiseAI learns your business from your website and files, then answers questions, guides visitors and captures qualified leads \u2014 around the clock, in your brand.",
+    hero_text: "Fise answers your customers in seconds, day or night, from your own website. It captures their details so you can call back first.",
     primary_cta: "Try the live demo",
     secondary_cta: "See pricing",
     benefit_title: "Everything a great first response needs.",
@@ -3480,14 +3480,14 @@ var WebsiteModule = (() => {
     client_story_3_name: "Customer testimonial",
     client_story_3_quote: "Add the customer\u2019s written testimonial here when their video is ready.",
     client_story_3_video_url: "",
-    steps_title: "From question to qualified lead in one conversation.",
+    steps_title: "From a 2am enquiry to a captured lead.",
     step_1_title: "Add your website",
     step_1_text: "Fise scans your public pages and prepares a private knowledge source for the chatbot.",
     step_2_title: "Make it yours",
     step_2_text: "Set your branding and conversation style using straightforward controls.",
     step_3_title: "Publish and improve",
     step_3_text: "Add one small code snippet, review leads and keep refining from your dashboard.",
-    final_cta_title: "Give every visitor a great first response.",
+    final_cta_title: "Be the first to reply, every time.",
     final_cta_text: "Launch on the free plan today. Upgrade when you\u2019re ready to put Fise on your website.",
     chatbot_title: "AI website chatbots",
     chatbot_eyebrow: "The Fise product",
@@ -3513,7 +3513,7 @@ var WebsiteModule = (() => {
     resources_text: "Practical guides, launch checklists and examples are being prepared for Fise customers.|Your dashboard already includes clear controls for training, customising and testing your assistant.",
     about_title: "About Fise AI",
     about_eyebrow: "Our purpose",
-    about_text: "Fise AI helps businesses respond faster without making customer conversations feel complicated or impersonal.|We focus on straightforward tools that are easy to understand, quick to set up and useful from the first day.",
+    about_text: "Fise AI helps home service businesses respond faster without making customer conversations feel complicated or impersonal.|We focus on straightforward tools that are easy to understand, quick to set up and useful from the first day.",
     blog_title: "Fise insights",
     blog_eyebrow: "Ideas and updates",
     blog_text: "New articles about website support, customer experience and practical AI will appear here.",
@@ -3531,8 +3531,8 @@ var WebsiteModule = (() => {
     privacy_text: "Fise processes information needed to provide its website assistant, account and lead-management services.|Customer and visitor information should only be used for legitimate business purposes. Contact us for privacy questions or data requests.",
     terms_title: "Terms of service",
     terms_text: "Fise services must be used lawfully and responsibly. Customers are responsible for reviewing their chatbot information and the way it is used on their websites.|Service details, support and commercial terms may be confirmed in a customer agreement.",
-    seo_home_title: "Fise AI | Helpful AI Website Chatbots",
-    seo_home_description: "Fise AI website chatbots answer questions, guide visitors and capture leads 24/7.",
+    seo_home_title: "Fise AI | AI Website Assistant for Home Service Businesses",
+    seo_home_description: "Fise answers website visitors in seconds and captures their details, built for plumbers, electricians, roofers, solar installers and other home service businesses.",
     seo_chatbots_title: "AI Website Chatbots | Fise AI",
     seo_chatbots_description: "Customisable AI chatbots trained on your own website and business information.",
     seo_pricing_title: "AI Chatbot Pricing | Fise AI",
@@ -5722,7 +5722,7 @@ var WebsiteModule = (() => {
     return String.raw`(()=>{const main=document.querySelector('main');if(!main||!main.querySelector('.reference-hero'))return;const headline=main.querySelector('.reference-hero h1');if(headline)headline.innerHTML='<span class="hero-line"><span class="hero-stat">82% of visitors</span> lose interest</span><span class="hero-line">due to unanswered questions</span>';main.querySelector('.hero-trust span:last-child')?.remove();['.features-section','.customer-stories','.demo-section','.pricing-section','.steps-section','.closing-section'].forEach(selector=>{const section=main.querySelector(selector);if(section)main.appendChild(section)})})();`;
   }
   __name(requestedJavascript, "requestedJavascript");
-  const FX_ASSET_VERSION = "20261219-fx24";
+  const FX_ASSET_VERSION = "20261219-fx25";
   const FX_SITE_NAME = "Fise AI";
   function fxText(c, key) {
     const value = String(c && c[key] != null ? c[key] : "").trim() || String(WEBSITE_DEFAULTS[key] || "");
@@ -5797,7 +5797,8 @@ var WebsiteModule = (() => {
     ["How do I put it on my website?", "Copy one script tag from your dashboard and paste it before the closing body tag. It works on WordPress, Wix, Shopify, Squarespace and custom-built sites.", "Getting started"],
     ["Can I try it before paying?", "Yes. The Free plan includes 50 conversations a month and the full dashboard, so you can build and test your assistant. Website installation starts on Starter.", "Plans"],
     ["What is the difference between Free and paid plans?", "Every plan includes the dashboard. Free lets you build and test with 50 conversations a month, and paid plans add website installation and more conversations. Lead export and email collection start on Essential.", "Plans"],
-    ["Where do captured leads go?", "Leads appear in your dashboard with the visitor\u2019s question attached. On every plan you can also export them to Excel or Google Sheets and receive them by email.", "Product"],
+    ["Where do captured leads go?", "Leads appear in your dashboard with the visitor\u2019s question attached. Export and email delivery are available on paid plans.", "Product"],
+    ["Is Fise built for my trade?", "Fise is built for home service businesses such as plumbers, electricians, roofers, solar and inverter installers, aircon and HVAC, painters, handymen, pest control, locksmiths and garden or pool services. It answers from your own site, so it speaks to the jobs you do.", "Getting started"],
     ["Can it match my brand?", "Choose the assistant\u2019s name, colours, greeting, tone and suggested questions. You can preview every change live before it reaches your website.", "Product"],
     ["How is my data handled?", "Your content is stored privately for your assistant only. Our Privacy Policy explains exactly how information is processed and retained.", "Data"]
   ];
@@ -5865,7 +5866,7 @@ var WebsiteModule = (() => {
   __name(fxTestimonials, "fxTestimonials");
   function fxStats() {
     const stats = [
-      { value: 24, suffix: "/7", label: "Always-on answers, weekends included" },
+      { value: 24, suffix: "/7", label: "Replies day and night, weekends included" },
       { value: 100, suffix: "", label: "Website pages indexed per assistant" },
       { value: 1, suffix: "", label: "Script tag to install on any site" },
       { value: 2500, suffix: "", label: "Monthly conversations on Pro" }
