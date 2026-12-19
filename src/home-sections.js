@@ -10,7 +10,7 @@ export function homeHero(t, esc, news) {
   return `<section class="hv-hero" aria-labelledby="fx-hero-title">
 <div class="fx-container hv-hero-grid">
 <div>
-<h1 id="fx-hero-title"><mark class="hv-hl-w">AI website assistant</mark> for service businesses</h1>
+<h1 id="fx-hero-title"><mark class="hv-hl-w">AI website assistant</mark> for home service businesses</h1>
 <p class="hv-sub">${esc(t("hero_text"))}</p>
 <div class="hv-hero-ctas"><a class="fx-btn fx-btn-primary" href="/login?mode=signup">Start free <span class="fx-arrow" aria-hidden="true">→</span></a><a class="fx-btn fx-btn-secondary" href="#install">Watch the demo</a></div>
 <p class="hv-note">Free plan · no card required</p>
@@ -22,7 +22,7 @@ export function homeHero(t, esc, news) {
 <div class="hv-bot-b" id="chat" aria-live="polite"></div>
 <div class="hv-bot-in"><span>Message Assistant…</span><div><span><svg viewBox="0 0 24 24"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4L14 7.5"/></svg><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></span><u><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg></u></div></div>
 <div class="hv-bot-pw">Powered by FiseAI</div></div>
-<div class="hv-chip hv-c1"><em><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></em><div>Lead captured<small>Quote request · 2s ago</small></div></div>
+<div class="hv-chip hv-c1"><em><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></em><div>Lead captured<small>Call-out request · 2s ago</small></div></div>
 <div class="hv-chip hv-c2"><em><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></em><div>Answered in 2.1s<small>From 4 of your pages</small></div></div>
 <div class="hv-chip hv-c3"><em><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></em><div>Working 24/7<small>Weekends included</small></div></div>
 </div></div>
@@ -38,8 +38,8 @@ export function homeStory(t, esc) {
 <div class="hv-panel"><div class="hv-p-bar"><i></i><i></i><i></i><span id="pbar">Quick setup</span></div>
 
 <div class="hv-scene hv-on" data-i="0"><div class="hv-u-k">Quick setup</div><div class="hv-u-t">Create your chatbot</div><p class="hv-u-s">Complete all three steps. Your dashboard opens when the chatbot is fully set up.</p>
-<div class="hv-row2"><div class="hv-fld"><label>Business name</label><div><span class="hv-ty" style="--n:10;--dl:.2s">Cape Tours</span></div></div><div class="hv-fld"><label>Chatbot name</label><div><span class="hv-ty" style="--n:19;--dl:.9s">Cape Tours Assistant</span></div></div></div>
-<div class="hv-fld"><label>Website URL</label><div><span class="hv-ty" style="--n:30;--dl:1.7s">https://www.capetours.example</span></div></div>
+<div class="hv-row2"><div class="hv-fld"><label>Business name</label><div><span class="hv-ty" style="--n:13;--dl:.2s">Cape Plumbing</span></div></div><div class="hv-fld"><label>Chatbot name</label><div><span class="hv-ty" style="--n:23;--dl:.9s">Cape Plumbing Assistant</span></div></div></div>
+<div class="hv-fld"><label>Website URL</label><div><span class="hv-ty" style="--n:32;--dl:1.7s">https://www.capeplumbing.example</span></div></div>
 <div class="hv-ubtn">Continue to website scan</div>
 <div class="hv-scan"><b>Scanning your website</b> · reading up to 100 public pages<div><i></i></div></div></div>
 
@@ -56,9 +56,9 @@ export function homeStory(t, esc) {
 
 <div class="hv-scene" data-i="4"><div class="hv-u-k">Leads</div><div class="hv-u-t">Capture and follow up</div><p class="hv-u-s">Every enquiry arrives with the visitor’s question and contact details.</p>
 <div class="hv-tbl"><div class="hv-tr hv-h"><span>Name</span><span>Contact</span><span>Question</span></div>
-<div class="hv-tr hv-n" style="--dl:.2s"><span>Thandi M.</span><span>thandi@…</span><span>Do you offer airport transfers?</span></div>
-<div class="hv-tr hv-n" style="--dl:1.1s"><span>James P.</span><span>082 555 …</span><span>Can I book a private safari?</span></div>
-<div class="hv-tr hv-n" style="--dl:2s"><span>Aisha K.</span><span>aisha@…</span><span>Are you available this week?</span></div></div>
+<div class="hv-tr hv-n" style="--dl:.2s"><span>Thandi M.</span><span>thandi@…</span><span>Burst geyser, can you come today?</span></div>
+<div class="hv-tr hv-n" style="--dl:1.1s"><span>James P.</span><span>082 555 …</span><span>Quote to fix a leaking roof</span></div>
+<div class="hv-tr hv-n" style="--dl:2s"><span>Aisha K.</span><span>aisha@…</span><span>Do you service solar inverters?</span></div></div>
 <div class="hv-exp"><span>Excel</span><span>CSV</span><span>JSON</span><span>Text</span></div></div>
 </div></div></div></div>
 
@@ -67,7 +67,7 @@ export function homeStory(t, esc) {
 <li class="hv-st" data-i="1"><span class="hv-no">02</span><h3>Choose how it looks</h3><p>Pick the chatbot version you like, then add your name, colours and chat button. The preview updates as you go.</p><small>Version 1 or 2 · colour · chat button</small></li>
 <li class="hv-st" data-i="2"><span class="hv-no">03</span><h3>Visitors ask, Fise answers</h3><p>Visitors tap a popular question or type their own, and Fise replies from your own website pages.</p><small>Popular questions · answers from your site</small></li>
 <li class="hv-st" data-i="3"><span class="hv-no">04</span><h3>${esc(t("step_3_title"))}</h3><p>${esc(t("step_3_text"))}</p><small>One script tag · no developer needed</small></li>
-<li class="hv-st" data-i="4"><span class="hv-no">05</span><h3>Capture and follow up</h3><p>Leads arrive in your dashboard with the full question, ready for your team to export or email.</p><small>Excel · CSV · JSON · email</small></li>
+<li class="hv-st" data-i="4"><span class="hv-no">05</span><h3>Capture and follow up</h3><p>Every call-out request lands in your dashboard with the full question and contact details, so you can phone back first. Exports and email alerts are on paid plans.</p><small>Call-out requests · quotes · callbacks</small></li>
 </ol>
 </div></div></section>`;
 }
@@ -101,10 +101,10 @@ export function homeInstall() {
 </div></div></section>`;
 }
 export function homeBenefits() {
-  return `<section class="hv-ben" aria-labelledby="ben-t"><div class="fx-container"><div style="max-width:720px"><p class="hv-eyebrow hv-rv"><span class="dot"></span>Why Fise</p><h2 id="ben-t" class="hv-h hv-rv" style="--d:1">Your best salesperson never clocks off.</h2></div>
+  return `<section class="hv-ben" aria-labelledby="ben-t"><div class="fx-container"><div style="max-width:720px"><p class="hv-eyebrow hv-rv"><span class="dot"></span>Why Fise</p><h2 id="ben-t" class="hv-h hv-rv" style="--d:1">The office assistant who never clocks off.</h2></div>
 <div class="hv-bgrid">
-<article class="hv-bc hv-rv" style="--i:0"><div class="hv-vis" aria-hidden="true"><div class="hv-v-hours" id="hours"></div></div><h3>Never miss a lead</h3><p>Visitors get answers at 2am and on weekends, and every enquiry lands in your inbox.</p></article>
-<article class="hv-bc hv-rv" style="--i:1;--d:1"><div class="hv-vis" aria-hidden="true"><div class="hv-v-lines"><i style="--w:90%"></i><i class="hv-hl" style="--w:62%"></i><i style="--w:78%"></i><i style="--w:48%"></i></div></div><h3>Answers from your own site</h3><p>Fise reads your pages and files, so replies match what you actually offer.</p></article>
+<article class="hv-bc hv-rv" style="--i:0"><div class="hv-vis" aria-hidden="true"><div class="hv-v-hours" id="hours"></div></div><h3>Never miss a lead</h3><p>Customers get answers at 2am and on weekends, even when you are up a ladder, and every enquiry is saved in your dashboard.</p></article>
+<article class="hv-bc hv-rv" style="--i:1;--d:1"><div class="hv-vis" aria-hidden="true"><div class="hv-v-lines"><i style="--w:90%"></i><i class="hv-hl" style="--w:62%"></i><i style="--w:78%"></i><i style="--w:48%"></i></div></div><h3>Answers from your own site</h3><p>Fise reads your pages and files, so replies match the jobs, areas and prices you actually offer.</p></article>
 <article class="hv-bc hv-rv" style="--i:2;--d:2"><div class="hv-vis" aria-hidden="true"><div class="hv-v-brand"><i></i><i></i><i></i><i></i></div></div><h3>Looks and sounds like you</h3><p>Choose the name, colours, greeting and tone, and preview before it goes live.</p></article>
 <article class="hv-bc hv-rv" style="--i:3;--d:3"><div class="hv-vis" aria-hidden="true"><div class="hv-v-steps"><i>1</i><i>2</i><i>3</i></div></div><h3>Live in minutes</h3><p>Scan your site, customise, paste one line of code. No developer needed.</p></article>
 </div></div></section>`;
