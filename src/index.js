@@ -1386,6 +1386,7 @@ var ChatModule = (() => {
   async function recordWidgetEvent(env, bot, type, visitorId, pageUrl, referrer = "", requestHost = "") {
     try {
       if (isFiseHostUrl(pageUrl, requestHost)) return;
+      if (!originAllowedForBot(bot, String(pageUrl || ""))) return;
       if (!widgetEventsReady) {
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS widget_events (id TEXT PRIMARY KEY,chatbot_id TEXT NOT NULL,visitor_hash TEXT NOT NULL,event_type TEXT NOT NULL,page_url TEXT,created_at TEXT NOT NULL)").run();
         await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_widget_events_bot_created ON widget_events(chatbot_id,event_type,created_at)").run();
