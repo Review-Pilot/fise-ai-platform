@@ -9,7 +9,8 @@
   },
   "compatibility_date": "2026-08-21",
   "vars": {
-    "CHAT_MODEL": "gpt-5.4-mini"
+    "CHAT_MODEL": "gpt-5.4-mini",
+    "META_PIXEL_ID": ""
   },
   "observability": {
     "enabled": true,

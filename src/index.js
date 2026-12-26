@@ -3560,7 +3560,8 @@ var WebsiteModule = (() => {
     "/contact",
     "/profile",
     "/help",
-    "/demo"
+    "/demo",
+    "/guesthouses"
   ]);
   function escapeWebsiteHtml(value = "") {
     return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
@@ -5789,7 +5790,7 @@ var WebsiteModule = (() => {
   }
   __name(referenceFooter, "referenceFooter");
   function referenceShell(title, description, body, c, bodyClass = "", options = {}) {
-    const page = html2`<!doctype html><html lang="en-ZA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeWebsiteHtml(title)}</title>${fxSeoHead({ title, description, noindex: options.noindex, jsonLd: options.jsonLd || "" })}<link rel="preload" href="/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/reference-styles.css?v=${FX_ASSET_VERSION}"><link rel="stylesheet" href="/site-v2.css?v=${FX_ASSET_VERSION}">${options.home ? html2`<link rel="stylesheet" href="/home-v3.css?v=${FX_ASSET_VERSION}">` : ""}</head><body class="fx ${escapeWebsiteHtml(bodyClass)}"><a class="fx-skip" href="#main">Skip to content</a>${fxPromoBar()}${referenceHeader(c)}${body.replace(/<main(\s|>)/, '<main id="main"$1')}${referenceFooter(c)}${accountModal()}${profileDrawer()}<script>${referenceJavascript()}</script><script src="/site-v2.js?v=${FX_ASSET_VERSION}" defer></script>${options.home ? html2`<script src="/home-v3.js?v=${FX_ASSET_VERSION}" defer></script>` : ""}</body></html>`;
+    const page = html2`<!doctype html><html lang="en-ZA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeWebsiteHtml(title)}</title>${fxSeoHead({ title, description, noindex: options.noindex, jsonLd: options.jsonLd || "" })}<link rel="preload" href="/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/reference-styles.css?v=${FX_ASSET_VERSION}"><link rel="stylesheet" href="/site-v2.css?v=${FX_ASSET_VERSION}">${options.home ? html2`<link rel="stylesheet" href="/home-v3.css?v=${FX_ASSET_VERSION}">` : ""}${options.landing ? html2`<link rel="stylesheet" href="/landing.css?v=${FX_ASSET_VERSION}">` : ""}</head><body class="fx ${escapeWebsiteHtml(bodyClass)}"><a class="fx-skip" href="#main">Skip to content</a>${fxPromoBar()}${referenceHeader(c)}${body.replace(/<main(\s|>)/, '<main id="main"$1')}${referenceFooter(c)}${accountModal()}${profileDrawer()}<script>${referenceJavascript()}</script><script src="/site-v2.js?v=${FX_ASSET_VERSION}" defer></script>${options.home ? html2`<script src="/home-v3.js?v=${FX_ASSET_VERSION}" defer></script>` : ""}</body></html>`;
     return page;
   }
   __name(referenceShell, "referenceShell");
@@ -5914,6 +5915,34 @@ var WebsiteModule = (() => {
     return referenceShell(fxText(c, "seo_home_title"), fxText(c, "seo_home_description"), body, c, "fx-home", { jsonLd: fxJsonLd(c, currency), home: true });
   }
   __name(referenceHome, "referenceHome");
+  function referenceGuesthouses(c) {
+    const cta = (label) => html2`<a class="fx-btn fx-btn-primary" href="/login?mode=signup" data-lp-cta>${label} ${FX_ARROW}</a>`;
+    const body = html2`<main class="lp">
+<section class="lp-hero"><div class="fx-container lp-hero-grid"><div class="lp-hero-copy"><span class="lp-eyebrow">For guesthouses, B&amp;Bs and lodges</span><h1>Stop losing guests who enquire after hours</h1><p class="lp-lead">Fise is an AI assistant for your website. It answers questions about your rooms, rates and availability, and collects the guest&#8217;s details, even while you are asleep or busy with check-in.</p><div class="lp-ctas">${cta("Start free")}<a class="fx-btn fx-btn-secondary" href="#demo">See it working</a></div><ul class="lp-ticks"><li>Free to start, no card needed</li><li>Ready in about 2 minutes</li><li>One line of code, no developer</li></ul></div>
+<div class="lp-chat" role="img" aria-label="Example: a guest asks a guesthouse chatbot about a room at 11pm and the assistant answers and takes their details"><div class="lp-chat-top"><span class="lp-dot"></span>Your guesthouse assistant<small>Online</small></div><div class="lp-msgs"><p class="lp-time">11:12 pm</p><p class="lp-in">Hi, do you have a double room for 14 to 17 January? Is breakfast included?</p><p class="lp-out">Hi! Yes, our double rooms include a full breakfast. I can pass your dates to the team to confirm availability. What is the best email or number to reach you on?</p><p class="lp-in">sam@example.com</p><p class="lp-out">Thank you, Sam. I have sent your request to the team and they will confirm in the morning.</p></div></div></div></section>
+
+<section class="lp-sec"><div class="fx-container"><h2>The enquiry you miss is the booking you lose</h2><p class="lp-sub">Guests compare several places at once, often late in the evening. Whoever replies first usually gets the booking.</p><div class="lp-cards"><div class="lp-card"><h3>A contact form waits</h3><p>The guest fills it in, hears nothing until tomorrow, and books somewhere that answered.</p></div><div class="lp-card"><h3>You answer the same questions daily</h3><p>Rates, check-in times, parking, pets, breakfast, directions. Every one takes your time.</p></div><div class="lp-card"><h3>Details get lost</h3><p>Phone messages and half-finished chats mean you chase guests for dates and contact details.</p></div></div></div></section>
+
+<section class="lp-sec lp-alt" id="demo"><div class="fx-container"><h2>See how it works</h2><p class="lp-sub">A short walkthrough, from your website to a working assistant.</p><figure class="lp-video"><video controls playsinline preload="none" poster="/fise-demo-poster.jpg" src="/fise-product-walkthrough.mp4" aria-label="Fise product walkthrough"></video></figure><div class="lp-ctas lp-center">${cta("Start free")}</div></div></section>
+
+<section class="lp-sec"><div class="fx-container"><h2>Live in three steps</h2><ol class="lp-steps"><li><b>1</b><h3>Paste your website address</h3><p>Fise reads your pages: rooms, rates, policies and contact details.</p></li><li><b>2</b><h3>Check the answers</h3><p>Try it with real guest questions. Add anything it should know, and tell it when to hand over to you.</p></li><li><b>3</b><h3>Add one line of code</h3><p>Paste it into your site once. It works on Wix, WordPress, Squarespace, Shopify and more.</p></li></ol></div></section>
+
+<section class="lp-sec lp-alt"><div class="fx-container"><h2>What guests can ask</h2><div class="lp-asks"><span>Do you have a room for these dates?</span><span>What does a double room cost?</span><span>Is breakfast included?</span><span>Is there secure parking?</span><span>Do you accept pets?</span><span>What time is check-in?</span><span>How far are you from the beach?</span><span>Can you arrange airport transfers?</span></div><p class="lp-note">Fise answers from your own website and documents. If it is unsure, it says so and offers to pass the question to you, so it never invents a rate.</p></div></section>
+
+<section class="lp-sec"><div class="fx-container lp-narrow"><h2>Common questions</h2><details><summary>Does it replace me?</summary><p>No. It handles the first reply and the repeat questions. You still confirm bookings and take over any conversation you want to.</p></details><details><summary>Can it check live availability?</summary><p>It answers from your website and any documents you add, and collects the guest&#8217;s dates and contact details so you can confirm. It does not connect to your booking calendar.</p></details><details><summary>What does it cost?</summary><p>You can start on the free plan. Paid plans start at R299 a month when you need more conversations.</p></details><details><summary>Do I need a developer?</summary><p>No. You paste one line of code into your website. We show you how for the common website builders.</p></details></div></section>
+
+<section class="fx-cta lp-final" aria-labelledby="lp-final-title"><h2 id="lp-final-title">Answer tonight&#8217;s enquiries tonight</h2><p>Start free and have your assistant ready in about 2 minutes.</p><div class="fx-hero-ctas"><a class="fx-btn fx-btn-light" href="/login?mode=signup" data-lp-cta>Start free ${FX_ARROW}</a></div></section>
+</main>`;
+    return referenceShell(
+      "AI assistant for guesthouses and B&Bs | Fise AI",
+      "Fise answers guest questions on your website around the clock and collects their details. Start free and be live in about 2 minutes.",
+      body,
+      c,
+      "fx-landing",
+      { landing: true, noindex: true }
+    );
+  }
+  __name(referenceGuesthouses, "referenceGuesthouses");
   function referenceDemo(c) {
     return referenceShell(
       "Live demo | Fise AI",
@@ -6226,6 +6255,7 @@ ${message}`,
     if (url.pathname === "/blog") return response2(referenceBlog(c), 200, url);
     if (url.pathname === "/help") return response2(referenceHelp(c), 200, url);
     if (url.pathname === "/demo") return response2(referenceDemo(c), 200, url);
+    if (url.pathname === "/guesthouses") return response2(referenceGuesthouses(c), 200, url);
     if (url.pathname === "/checkout") {
       const key = String(url.searchParams.get("plan") || "").toLowerCase();
       const plan = checkoutPlans[key];
@@ -12139,13 +12169,41 @@ async function routeFiseRequest(request, env, url) {
       return json({ error: "Not found" }, 404);
 }
 __name(routeFiseRequest, "routeFiseRequest");
+var META_PIXEL_PATHS = /* @__PURE__ */ new Set(["/", "/about", "/blog", "/help", "/contact", "/demo", "/guesthouses", "/login", "/privacy-policy", "/terms-and-conditions", "/cookies", "/checkout"]);
+function withMetaPixel(response, request, env, url) {
+  const id = String(env?.META_PIXEL_ID || "").trim();
+  if (!/^\d{6,20}$/.test(id)) return response;
+  if (request.method !== "GET" || response.status !== 200) return response;
+  if (!String(response.headers.get("content-type") || "").startsWith("text/html")) return response;
+  const path = url.pathname;
+  const wanted = META_PIXEL_PATHS.has(path) || path === "/dashboard" || path.startsWith("/dashboard/") && !path.startsWith("/dashboard/setup-preview");
+  if (!wanted || url.searchParams.get("embed") === "1") return response;
+  return response.text().then((body) => {
+    const headers = new Headers(response.headers);
+    headers.delete("content-length");
+    const csp = headers.get("content-security-policy");
+    if (csp) {
+      const add = (policy, directive, extra) => {
+        const re = new RegExp("(^|;\\s*)" + directive + "\\s+([^;]*)");
+        return re.test(policy) ? policy.replace(re, (m, lead, v) => lead + directive + " " + v + " " + extra) : policy + "; " + directive + " 'self' " + extra;
+      };
+      let next = add(csp, "script-src", "https://connect.facebook.net");
+      next = add(next, "connect-src", "https://www.facebook.com https://connect.facebook.net");
+      next = add(next, "img-src", "https://www.facebook.com");
+      headers.set("content-security-policy", next);
+    }
+    const tag = `<script src="/meta-pixel.js?v=1" data-pixel-id="${id}" defer><\/script>`;
+    return new Response(body.includes("</head>") ? body.replace("</head>", tag + "</head>") : body, { status: response.status, headers });
+  });
+}
+__name(withMetaPixel, "withMetaPixel");
 var index_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
     googleSignInEnabled = Boolean(env?.GOOGLE_CLIENT_ID && env?.GOOGLE_CLIENT_SECRET);
     enabledSignInProviders = Object.keys(OAUTH_PROVIDERS).filter((provider) => oauthConfigured(env, provider));
     try {
-      return await routeFiseRequest(request, env, url);
+      return await withMetaPixel(await routeFiseRequest(request, env, url), request, env, url);
     } catch (error) {
       console.error("Unhandled request error", error?.message || String(error), error?.stack || "");
       return htmlResponse(
