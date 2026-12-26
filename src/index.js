@@ -1,5 +1,6 @@
 import puppeteer from "@cloudflare/puppeteer";
-import { homeHero, homeStory, homeProduct, homeInstall, homeBenefits, homeFaq } from "./home-sections.js";
+import { homeBenefits, homeCta, homeFaq, homeHero, homeInstall, homeProduct, homeStory } from "./home-sections.js";
+import { blogPage, checkoutPage, contactPage, demoPage, helpPage, legalPage, textPage } from "./site-pages.js";
 
 var __freeze = Object.freeze;
 var __defProp = Object.defineProperty;
@@ -376,11 +377,6 @@ function escapeHelpHtml(value) {
   return String(value || "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
 }
 __name(escapeHelpHtml, "escapeHelpHtml");
-function helpChevron(down) {
-  const d = down ? "m6 9 6 6 6-6" : "m9 6 6 6-6 6";
-  return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
-}
-__name(helpChevron, "helpChevron");
 var HELP_MODULE_LINKS = {
   "getting-started": { label: "Go to your dashboard", href: "/dashboard" },
   "customising": { label: "Customise your chatbot", href: "/dashboard#chatbot-management" },
@@ -388,22 +384,6 @@ var HELP_MODULE_LINKS = {
   "leads-subscription": { label: "View leads and subscription", href: "/profile?tab=subscription" },
   "connecting": { label: "Get your embed code", href: "/dashboard#chatbot-management" }
 };
-function renderHelpToc() {
-  return `<ul class="help-toc">${HELP_MODULES.map((mod) => `<li><a href="#${escapeHelpHtml(mod.key)}">${escapeHelpHtml(mod.title)}</a></li>`).join("")}</ul>`;
-}
-__name(renderHelpToc, "renderHelpToc");
-function renderHelpModules() {
-  return HELP_MODULES.map((mod, mi) => {
-    const topics = mod.topics.map((topic) => {
-      const steps = topic.steps.map((s) => `<li>${escapeHelpHtml(s)}</li>`).join("");
-      return `<details class="help-topic"><summary><span>${escapeHelpHtml(topic.title)}</span><span class="help-topic-chevron">${helpChevron(false)}</span></summary><div class="help-topic-body"><ol>${steps}</ol></div></details>`;
-    }).join("");
-    const relatedLink = HELP_MODULE_LINKS[mod.key];
-    const related = relatedLink ? `<a class="help-module-link" href="${escapeHelpHtml(relatedLink.href)}">${escapeHelpHtml(relatedLink.label)} →</a>` : "";
-    return `<details class="help-module" id="${escapeHelpHtml(mod.key)}"${mi === 0 ? " open" : ""}><summary><span class="help-module-heading"><span class="help-module-title">${escapeHelpHtml(mod.title)}</span><span class="help-module-summary">${escapeHelpHtml(mod.summary)}</span></span><span class="help-module-meta"><span class="help-module-count">${mod.topics.length} guides</span><span class="help-module-chevron">${helpChevron(true)}</span></span></summary><div class="help-module-body">${topics}${related}</div></details>`;
-  }).join("");
-}
-__name(renderHelpModules, "renderHelpModules");
 
 
 // src/index.js
@@ -3627,13 +3607,33 @@ var WebsiteModule = (() => {
     }
   }
   __name(ensureTable, "ensureTable");
+  // Wording that was saved in the website editor before the December 2026 design. The new design's own wording
+  // is used instead of these exact texts; anything saved in the editor from now on still wins.
+  const RETIRED_WEBSITE_TEXT = {
+    seo_home_title: "Fise AI | Helpful AI Website Chatbots",
+    seo_home_description: "Fise AI website chatbots answer questions, guide visitors and capture leads 24/7.",
+    hero_text: "Fise AI answers questions, guides visitors and captures qualified leads around the clock, using your own business information and branding.",
+    steps_title: "A simpler way to support website visitors",
+    step_1_title: "Share your business information",
+    step_1_text: "Start with the pages, questions, and approved information your visitors need.",
+    step_3_title: "Guide every conversation",
+    step_3_text: "Give visitors useful answers and help them take the right next step.",
+    pricing_title: "Start with the essentials. Grow when you need to.",
+    pricing_text: "Choose the level that fits your website and customer volume. Contact Fise for a tailored launch quote.",
+    final_cta_title: "Give every visitor a helpful first response",
+    final_cta_text: "See how Fise AI can help your website answer questions, guide customers, and capture better enquiries."
+  };
+  function currentWebsiteText(saved) {
+    return Object.fromEntries(Object.entries(saved || {}).filter(([key, value]) => !(key in RETIRED_WEBSITE_TEXT) || String(value).trim() !== RETIRED_WEBSITE_TEXT[key]));
+  }
+  __name(currentWebsiteText, "currentWebsiteText");
   async function readWebsiteContent2(env) {
     try {
       const row = await env.DB.prepare(
         "SELECT content_json,revision,updated_at,updated_by FROM website_state WHERE id=1"
       ).first();
       return {
-        content: { ...WEBSITE_DEFAULTS, ...JSON.parse(row.content_json) },
+        content: { ...WEBSITE_DEFAULTS, ...currentWebsiteText(JSON.parse(row.content_json)) },
         revision: Number(row.revision || 1),
         updated_at: row.updated_at,
         updated_by: row.updated_by
@@ -5314,16 +5314,6 @@ var WebsiteModule = (() => {
       revealTargets.forEach((target)=>revealObserver.observe(target));
     }
 
-    function openHelpModuleFromHash(){
-      if(!location.hash)return;
-      try{
-        const target=document.querySelector('.help-module'+location.hash);
-        if(target){target.open=true;setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),50)}
-      }catch{}
-    }
-    openHelpModuleFromHash();
-    window.addEventListener('hashchange',openHelpModuleFromHash);
-
     (function(){
       const track=document.getElementById('story-track');
       const prevBtn=document.getElementById('story-prev');
@@ -5723,7 +5713,7 @@ var WebsiteModule = (() => {
     return String.raw`(()=>{const main=document.querySelector('main');if(!main||!main.querySelector('.reference-hero'))return;const headline=main.querySelector('.reference-hero h1');if(headline)headline.innerHTML='<span class="hero-line"><span class="hero-stat">82% of visitors</span> lose interest</span><span class="hero-line">due to unanswered questions</span>';main.querySelector('.hero-trust span:last-child')?.remove();['.features-section','.customer-stories','.demo-section','.pricing-section','.steps-section','.closing-section'].forEach(selector=>{const section=main.querySelector(selector);if(section)main.appendChild(section)})})();`;
   }
   __name(requestedJavascript, "requestedJavascript");
-  const FX_ASSET_VERSION = "20261225-fx29";
+  const FX_ASSET_VERSION = "20261226-fx30";
   const FX_SITE_NAME = "Fise AI";
   function fxText(c, key) {
     const value = String(c && c[key] != null ? c[key] : "").trim() || String(WEBSITE_DEFAULTS[key] || "");
@@ -5752,7 +5742,7 @@ var WebsiteModule = (() => {
   function fxSeoHead({ title, description, noindex = false, jsonLd = "" }) {
     const canonical = "__FX_CANONICAL__";
     const image = "__FX_ORIGIN__/og-image.png";
-    return html2`<meta name="description" content="${escapeWebsiteHtml(description)}"><link rel="canonical" href="${escapeWebsiteHtml(canonical)}"><meta name="theme-color" content="#FAFAFA"><meta name="color-scheme" content="light">${noindex ? '<meta name="robots" content="noindex,nofollow">' : ""}<meta property="og:type" content="website"><meta property="og:site_name" content="${FX_SITE_NAME}"><meta property="og:title" content="${escapeWebsiteHtml(title)}"><meta property="og:description" content="${escapeWebsiteHtml(description)}"><meta property="og:url" content="${escapeWebsiteHtml(canonical)}"><meta property="og:image" content="${escapeWebsiteHtml(image)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeWebsiteHtml(title)}"><meta name="twitter:description" content="${escapeWebsiteHtml(description)}"><link rel="icon" href="/favicon.png?v=20261219" type="image/png" sizes="256x256"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261219">${jsonLd}`;
+    return html2`<meta name="description" content="${escapeWebsiteHtml(description)}"><link rel="canonical" href="${escapeWebsiteHtml(canonical)}"><meta name="theme-color" content="#000000"><meta name="color-scheme" content="dark">${noindex ? '<meta name="robots" content="noindex,nofollow">' : ""}<meta property="og:type" content="website"><meta property="og:site_name" content="${FX_SITE_NAME}"><meta property="og:title" content="${escapeWebsiteHtml(title)}"><meta property="og:description" content="${escapeWebsiteHtml(description)}"><meta property="og:url" content="${escapeWebsiteHtml(canonical)}"><meta property="og:image" content="${escapeWebsiteHtml(image)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeWebsiteHtml(title)}"><meta name="twitter:description" content="${escapeWebsiteHtml(description)}"><link rel="icon" href="/favicon.png?v=20261219" type="image/png" sizes="256x256"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261219">${jsonLd}`;
   }
   __name(fxSeoHead, "fxSeoHead");
   const FX_PROMO_END = "2027-01-31T23:59:00Z";
@@ -5789,7 +5779,7 @@ var WebsiteModule = (() => {
   }
   __name(referenceFooter, "referenceFooter");
   function referenceShell(title, description, body, c, bodyClass = "", options = {}) {
-    const page = html2`<!doctype html><html lang="en-ZA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeWebsiteHtml(title)}</title>${fxSeoHead({ title, description, noindex: options.noindex, jsonLd: options.jsonLd || "" })}<link rel="preload" href="/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/reference-styles.css?v=${FX_ASSET_VERSION}"><link rel="stylesheet" href="/site-v2.css?v=${FX_ASSET_VERSION}">${options.home ? html2`<link rel="stylesheet" href="/home-v3.css?v=${FX_ASSET_VERSION}">` : ""}</head><body class="fx ${escapeWebsiteHtml(bodyClass)}"><a class="fx-skip" href="#main">Skip to content</a>${fxPromoBar()}${referenceHeader(c)}${body.replace(/<main(\s|>)/, '<main id="main"$1')}${referenceFooter(c)}${accountModal()}${profileDrawer()}<script>${referenceJavascript()}</script><script src="/site-v2.js?v=${FX_ASSET_VERSION}" defer></script>${options.home ? html2`<script src="/home-v3.js?v=${FX_ASSET_VERSION}" defer></script>` : ""}</body></html>`;
+    const page = html2`<!doctype html><html lang="en-ZA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeWebsiteHtml(title)}</title>${fxSeoHead({ title, description, noindex: options.noindex, jsonLd: options.jsonLd || "" })}<link rel="preload" href="/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site-v2.css?v=${FX_ASSET_VERSION}"><link rel="stylesheet" href="/v3/account.css?v=${FX_ASSET_VERSION}"><link rel="stylesheet" href="/v3/site.css?v=${FX_ASSET_VERSION}"></head><body class="fx fx-dark ${escapeWebsiteHtml(bodyClass)}"><a class="fx-skip" href="#main">Skip to content</a>${fxPromoBar()}${referenceHeader(c)}${body.replace(/<main(\s|>)/, '<main id="main"$1')}${referenceFooter(c)}${accountModal()}${profileDrawer()}<script>${referenceJavascript()}</script><script src="/site-v2.js?v=${FX_ASSET_VERSION}" defer></script><script src="/v3/core.js?v=${FX_ASSET_VERSION}" defer></script><script src="/v3/${options.home ? "home" : "pages"}.js?v=${FX_ASSET_VERSION}" defer></script></body></html>`;
     return page;
   }
   __name(referenceShell, "referenceShell");
@@ -5836,7 +5826,7 @@ var WebsiteModule = (() => {
   }
   __name(fxPlanPrice, "fxPlanPrice");
   function fxHero(c) {
-    return homeHero((key) => fxText(c, key), escapeWebsiteHtml, FISE_WHATS_NEW);
+    return homeHero((key) => fxText(c, key), escapeWebsiteHtml);
   }  __name(fxHero, "fxHero");
   function fxLogoBar() {
     const shapes = ["50%", "6px", "2px 12px", "50% 0", "4px", "50%"];
@@ -5891,7 +5881,7 @@ var WebsiteModule = (() => {
     return homeFaq(FX_FAQ, escapeWebsiteHtml);
   }  __name(fxFaq, "fxFaq");
   function fxCta(c) {
-    return html2`<section class="fx-cta fx-reveal" aria-labelledby="fx-cta-title"><h2 id="fx-cta-title">${escapeWebsiteHtml(fxText(c, "final_cta_title"))}</h2><p>${escapeWebsiteHtml(fxText(c, "final_cta_text"))}</p><div class="fx-hero-ctas"><a class="fx-btn fx-btn-light" href="/login?mode=signup">Start free ${FX_ARROW}</a><a class="fx-btn fx-btn-ghost-light" href="/contact">Talk to us</a></div></section>`;
+    return homeCta((key) => fxText(c, key), escapeWebsiteHtml);
   }
   __name(fxCta, "fxCta");
   function fxJsonLd(c, currency = "USD") {
@@ -5918,7 +5908,7 @@ var WebsiteModule = (() => {
     return referenceShell(
       "Live demo | Fise AI",
       "Try the Fise AI platform yourself. Sign in to open the live assistant dashboard and see how a Fise AI chatbot works.",
-      html2`<main class="demo-page"><section class="demo-section" id="demo"><div class="video-container"><div class="center-heading"><div class="reference-eyebrow">Live demo</div><h1 class="fx-h2">Try the Fise AI platform</h1><p>Sign in to open the assistant dashboard right here, without leaving the page.</p></div></div><div class="demo-inline-access" id="demo-lock"><h3>Sign in to access the demo</h3><p>Use your Fise AI account to try the working chatbot dashboard.</p><button class="reference-button dark" id="demo-signin" type="button">Sign in</button></div><iframe class="demo-dashboard-frame" src="about:blank" data-dashboard-frame="demo" title="Fise AI platform demo" loading="eager" scrolling="no" hidden></iframe></section></main>`,
+      demoPage(),
       c
     );
   }
@@ -5927,7 +5917,7 @@ var WebsiteModule = (() => {
     return referenceShell(
       "About Fise AI | Helpful AI Website Chatbots",
       "Fise AI builds straightforward AI chatbots that help small and growing businesses answer questions, support customers and capture leads around the clock.",
-      html2`<main class="simple-reference"><div class="video-container"><article><div class="reference-eyebrow">About Fise AI</div><h1>Practical AI, built for real businesses.</h1><p>Fise AI started with a simple observation: businesses lose potential customers simply because nobody is available to answer a question at the right moment. We build AI website chatbots that close that gap, trained on your own business information and available to every visitor, at any hour.</p><p>We keep things straightforward. There is no lengthy onboarding, no confusing settings and no generic answers. Every Fise AI chatbot is set up around your business, your tone and the questions your customers actually ask, so it feels like a natural extension of your team rather than a bolted-on tool.</p><p>Our platform is used by service businesses, retailers and growing teams who want their website to do more than sit quietly. Fise AI answers questions, guides visitors to the right page and captures the enquiries that matter, so your team can focus on the conversations that need a human touch.</p><p>We are a small, focused team, and we build Fise AI the same way we would want a supplier to build something for us: reliable, transparent and genuinely useful from day one.</p></article></div></main>`,
+      textPage({ eyebrow: "About Fise AI", title: "Practical AI, built for real businesses.", body: `<p>Fise AI started with a simple observation: businesses lose potential customers simply because nobody is available to answer a question at the right moment. We build AI website chatbots that close that gap, trained on your own business information and available to every visitor, at any hour.</p><p>We keep things straightforward. There is no lengthy onboarding, no confusing settings and no generic answers. Every Fise AI chatbot is set up around your business, your tone and the questions your customers actually ask, so it feels like a natural extension of your team rather than a bolted-on tool.</p><p>Our platform is used by service businesses, retailers and growing teams who want their website to do more than sit quietly. Fise AI answers questions, guides visitors to the right page and captures the enquiries that matter, so your team can focus on the conversations that need a human touch.</p><p>We are a small, focused team, and we build Fise AI the same way we would want a supplier to build something for us: reliable, transparent and genuinely useful from day one.</p>` }),
       c
     );
   }
@@ -5936,43 +5926,76 @@ var WebsiteModule = (() => {
     return referenceShell(
       "Help centre | Fise AI",
       "Step-by-step guides for setting up and customising your Fise AI chatbot.",
-      html2`<main class="help-reference"><div class="video-container"><div class="help-intro"><div class="reference-eyebrow">Fise AI help centre</div><h1>Guides for every part of Fise AI.</h1><p>Jump to a topic below, or click a module to see its topics. Need something else? <a href="/contact">Contact the Fise AI team</a>.</p></div>${renderHelpToc()}<div class="help-modules">${renderHelpModules()}</div></div></main>`,
+      helpPage({ modules: HELP_MODULES, links: HELP_MODULE_LINKS, esc: escapeHelpHtml }),
       c
     );
   }
   __name(referenceHelp, "referenceHelp");
   function referenceSimple(title, eyebrow, text, c) {
-    return referenceShell(`${title} | Fise AI`, String(text).replaceAll("|", " ").slice(0, 155), html2`<main class="simple-reference"><div class="video-container"><article><div class="reference-eyebrow">${escapeWebsiteHtml(eyebrow)}</div><h1>${escapeWebsiteHtml(title)}</h1>${paragraphs(text)}</article></div></main>`, c);
+    return referenceShell(`${title} | Fise AI`, String(text).replaceAll("|", " ").slice(0, 155), textPage({ eyebrow: escapeWebsiteHtml(eyebrow), title: escapeWebsiteHtml(title), body: paragraphs(text) }), c);
   }
   __name(referenceSimple, "referenceSimple");
+  const FX_ARTICLES = [
+    {
+      id: "what-a-chatbot-should-do",
+      topic: "Chatbot basics",
+      minutes: 4,
+      image: ["/fise-ui-questions.webp", 1400, 827, "Suggested questions in the Fise chat window"],
+      title: "What should an AI website chatbot actually do?",
+      summary: "Focus on the small number of jobs that genuinely help visitors and your team.",
+      body: `<figure class="blog-figure"><img src="/fise-ui-questions.webp" width="1400" height="827" alt="Suggested questions in the Fise chat window" loading="lazy" decoding="async"><figcaption>Suggested questions in the Fise chat window.</figcaption></figure><p>A good website chatbot does not need to sound clever. It needs to be useful. Most visitors arrive with a simple question: What do you offer? How much does it cost? Are you available? How do I book or contact someone?</p><p>Your chatbot should answer these common questions quickly, guide people to the right page and make the next step obvious. If a visitor is ready to speak to your business, the chatbot should collect the right details or show a clear contact option.</p><h3>Keep its main jobs simple</h3><ul><li>Answer questions using approved business information.</li><li>Help visitors find services, pricing, locations or contact details.</li><li>Collect useful enquiries without asking for unnecessary information.</li><li>Send uncertain or sensitive questions to a real person.</li></ul><p>Do not expect the chatbot to handle every situation. A focused assistant normally gives better answers than one with too many instructions and no clear purpose.</p><div class="blog-tip"><strong>Practical tip:</strong> Write down the ten questions your customers ask most often. Test each one before placing the chatbot on your website.</div>`
+    },
+    {
+      id: "prepare-your-website",
+      topic: "Website scan",
+      minutes: 5,
+      image: ["/fise-blog-scan.jpg", 960, 552, "The Fise setup screen where a website is scanned"],
+      title: "How to prepare your website before scanning it",
+      summary: "A few simple checks can make your chatbot’s answers much more accurate.",
+      body: `<figure class="blog-figure"><img src="/fise-blog-scan.jpg" width="960" height="552" alt="The Fise setup screen where a website is scanned" loading="lazy" decoding="async"><figcaption>The Fise setup screen where a website is scanned.</figcaption></figure><p>Your chatbot learns from the information it can read. If your website is clear and current, the chatbot has a much better starting point. You do not need a perfect website, but a quick tidy-up can prevent many poor answers.</p><h3>Check the pages that matter most</h3><ul><li>Make sure every service has a short, clear explanation.</li><li>Update prices, opening hours, phone numbers and email addresses.</li><li>Remove offers, team members or services that are no longer available.</li><li>Add a useful FAQ page for questions customers ask repeatedly.</li><li>Use clear page headings instead of vague marketing language.</li></ul><p>Also check that important information is written as normal page text. Details hidden inside an image may be difficult for a website scanner to understand.</p><p>After scanning, test the chatbot with real customer questions. If an answer is weak, improve the source page or add a short approved document, then update the website knowledge.</p><div class="blog-tip"><strong>Practical tip:</strong> Ask someone who does not work in your business to read the website. If they find something confusing, the chatbot may find it confusing too.</div>`
+    },
+    {
+      id: "human-handover",
+      topic: "Customer support",
+      minutes: 4,
+      image: ["/fise-ui-leads.webp", 1400, 523, "The Fise leads dashboard with captured enquiries"],
+      title: "When should your chatbot hand over to a person?",
+      summary: "Good automation knows when to help and when to bring in your team.",
+      body: `<figure class="blog-figure"><img src="/fise-ui-leads.webp" width="1400" height="523" alt="The Fise leads dashboard with captured enquiries" loading="lazy" decoding="async"><figcaption>The Fise leads dashboard with captured enquiries.</figcaption></figure><p>A helpful chatbot should never pretend to know something it cannot confirm. Trust matters more than forcing an answer.</p><p>A human handover is useful when a question involves a complaint, a special quotation, private information, an unusual request or a decision only your team can make. It is also the right choice when the visitor clearly asks to speak to someone.</p><h3>Make the handover easy</h3><p>Use friendly language such as: “I’m unable to confirm that, but our team can help.” Then offer one clear next step. This could be a contact form, phone number, WhatsApp link or a short lead form inside the chatbot.</p><p>Do not make people repeat their entire question. If you collect a lead, include their original enquiry so your team already understands what they need.</p><div class="blog-tip"><strong>Practical tip:</strong> Decide who receives chatbot enquiries and how quickly they should respond. A good handover only works when a real person follows up.</div>`
+    },
+    {
+      id: "measure-results",
+      topic: "Performance",
+      minutes: 5,
+      image: ["/fise-ui-history.webp", 1400, 823, "A list of conversations in the Fise chat"],
+      title: "How to tell if your chatbot is helping your business",
+      summary: "Track a few useful signs instead of getting lost in complicated reports.",
+      body: `<figure class="blog-figure"><img src="/fise-ui-history.webp" width="1400" height="823" alt="A list of conversations in the Fise chat" loading="lazy" decoding="async"><figcaption>A list of conversations in the Fise chat.</figcaption></figure><p>You do not need a complicated report to understand whether your chatbot is useful. Start with a few practical questions.</p><ul><li>Are visitors using it?</li><li>Are common questions being answered correctly?</li><li>Are people clicking helpful links or completing enquiry forms?</li><li>Is your team receiving better information before following up?</li><li>Which questions still cannot be answered?</li></ul><p>Conversation numbers are useful, but they do not tell the full story. Ten well-qualified enquiries may be more valuable than hundreds of short conversations that go nowhere.</p><p>Review a small sample of conversations every month. Look for repeated questions, unclear answers and places where visitors leave. These patterns can improve both the chatbot and the website itself.</p><div class="blog-tip"><strong>Practical tip:</strong> Choose one clear goal for the chatbot, such as more quote requests or fewer repeated support questions. Measure that goal consistently.</div>`
+    },
+    {
+      id: "keep-answers-accurate",
+      topic: "Maintenance",
+      minutes: 4,
+      image: ["/fise-ui-answer.webp", 1400, 826, "A Fise chat answer based on the scanned website"],
+      title: "How to keep chatbot answers accurate over time",
+      summary: "A short monthly routine can prevent most outdated or confusing answers.",
+      body: `<figure class="blog-figure"><img src="/fise-ui-answer.webp" width="1400" height="826" alt="A Fise chat answer based on the scanned website" loading="lazy" decoding="async"><figcaption>A Fise chat answer based on the scanned website.</figcaption></figure><p>Your business changes. Prices move, services are updated and team details change. A chatbot that was accurate six months ago may now give an old answer.</p><p>Set aside a short time each month to review the information your chatbot uses. You do not need to rebuild everything. Focus on the pages and documents most likely to change.</p><h3>A simple monthly check</h3><ul><li>Confirm prices, offers, opening hours and contact details.</li><li>Update the website knowledge after important website changes.</li><li>Test ten common customer questions.</li><li>Read a few recent conversations and note weak answers.</li><li>Remove old files or instructions that are no longer correct.</li></ul><p>When the chatbot cannot answer confidently, it should guide the visitor to support instead of guessing. This keeps the experience honest and protects customer trust.</p><div class="blog-tip"><strong>Practical tip:</strong> Add chatbot maintenance to an existing monthly business task. A regular fifteen-minute check is easier than fixing months of outdated information.</div>`
+    },
+    {
+      id: "install-your-chatbot",
+      topic: "Installation",
+      minutes: 5,
+      image: ["/v3/video/fise-install-wordpress.jpg", 1280, 720, "A screen recording showing the Fise install code being pasted into WordPress"],
+      title: "How to add your Fise chatbot to your website",
+      summary: "Follow a short screen recording for WordPress, Wix, Hostinger, Shopify or Squarespace.",
+      body: `<p>Adding Fise to your website takes one copied line of code. You paste it once, and your assistant appears on every page. You do not need a developer, and you can remove it at any time.</p><p>Choose your website platform below. Each recording shows the exact screens, from copying your install code to saving the change.</p><div class="blog-tip"><strong>Before you start:</strong> in your Fise dashboard, open <em>Installation &amp; technical info</em> and copy your install code. You will paste the same code on every platform.</div>${FX_INSTALL_PLATFORMS.map((item) => `<h3>${item.name}</h3><figure class="blog-video"><video controls playsinline preload="none" poster="/v3/video/fise-install-${item.key}.jpg" src="/v3/video/fise-install-${item.key}.mp4" aria-label="${item.name} installation walkthrough"></video></figure><ol>${item.steps.map((step) => `<li>${step}</li>`).join("")}</ol>`).join("")}<p>Using another platform? Fise works anywhere you can add a script. Paste your install code just before the closing <code>&lt;/body&gt;</code> tag of your pages.</p>`
+    },
+  ];
   function referenceBlog(c) {
     return referenceShell(
       "Practical AI Chatbot Guides | Fise AI",
       "Simple, useful guides for building a helpful AI website chatbot and improving customer conversations.",
-      html2`<main class="blog-reference"><div class="video-container">
-      <header class="blog-hero"><div class="reference-eyebrow">${escapeWebsiteHtml(c.blog_eyebrow || "Practical guidance")}</div><h1>Simple ideas for better customer conversations</h1><p>Clear, honest advice to help you set up your website chatbot, keep its answers useful and turn more visits into real enquiries.</p></header>
-      <nav class="blog-grid" aria-label="Blog articles">
-        <a class="blog-card" href="#what-a-chatbot-should-do"><div class="blog-thumb"><img src="/fise-ui-questions.webp" width="1400" height="827" alt="Suggested questions in the Fise chat window" loading="lazy" decoding="async"></div><small>Chatbot basics · 4 min</small><h2>What should an AI website chatbot actually do?</h2><p>Focus on the small number of jobs that genuinely help visitors and your team.</p><span>Read article →</span></a>
-        <a class="blog-card" href="#prepare-your-website"><div class="blog-thumb"><img src="/fise-blog-scan.jpg" width="960" height="552" alt="The Fise setup screen where a website is scanned" loading="lazy" decoding="async"></div><small>Website scan · 5 min</small><h2>How to prepare your website before scanning it</h2><p>A few simple checks can make your chatbot’s answers much more accurate.</p><span>Read article →</span></a>
-        <a class="blog-card" href="#human-handover"><div class="blog-thumb"><img src="/fise-ui-leads.webp" width="1400" height="523" alt="The Fise leads dashboard with captured enquiries" loading="lazy" decoding="async"></div><small>Customer support · 4 min</small><h2>When should your chatbot hand over to a person?</h2><p>Good automation knows when to help and when to bring in your team.</p><span>Read article →</span></a>
-        <a class="blog-card" href="#measure-results"><div class="blog-thumb"><img src="/fise-ui-history.webp" width="1400" height="823" alt="A list of conversations in the Fise chat" loading="lazy" decoding="async"></div><small>Performance · 5 min</small><h2>How to tell if your chatbot is helping your business</h2><p>Track a few useful signs instead of getting lost in complicated reports.</p><span>Read article →</span></a>
-        <a class="blog-card" href="#keep-answers-accurate"><div class="blog-thumb"><img src="/fise-ui-answer.webp" width="1400" height="826" alt="A Fise chat answer based on the scanned website" loading="lazy" decoding="async"></div><small>Maintenance · 4 min</small><h2>How to keep chatbot answers accurate over time</h2><p>A short monthly routine can prevent most outdated or confusing answers.</p><span>Read article →</span></a>
-      <a class="blog-card" href="#install-your-chatbot"><div class="blog-thumb"><img src="/fise-install-wordpress.jpg" width="1280" height="720" alt="A screen recording showing the Fise install code being pasted into WordPress" loading="lazy" decoding="async"></div><small>Installation · 5 min</small><h2>How to add your Fise chatbot to your website</h2><p>Follow a short screen recording for WordPress, Wix, Hostinger, Shopify or Squarespace.</p><span>Read article →</span></a>
-      </nav>
-      <div class="blog-list">
-        <article class="blog-article" id="what-a-chatbot-should-do"><header><small>Chatbot basics</small><h2>What should an AI website chatbot actually do?</h2></header><div class="blog-copy"><figure class="blog-figure"><img src="/fise-ui-questions.webp" width="1400" height="827" alt="Suggested questions in the Fise chat window" loading="lazy" decoding="async"><figcaption>Suggested questions in the Fise chat window.</figcaption></figure><p>A good website chatbot does not need to sound clever. It needs to be useful. Most visitors arrive with a simple question: What do you offer? How much does it cost? Are you available? How do I book or contact someone?</p><p>Your chatbot should answer these common questions quickly, guide people to the right page and make the next step obvious. If a visitor is ready to speak to your business, the chatbot should collect the right details or show a clear contact option.</p><h3>Keep its main jobs simple</h3><ul><li>Answer questions using approved business information.</li><li>Help visitors find services, pricing, locations or contact details.</li><li>Collect useful enquiries without asking for unnecessary information.</li><li>Send uncertain or sensitive questions to a real person.</li></ul><p>Do not expect the chatbot to handle every situation. A focused assistant normally gives better answers than one with too many instructions and no clear purpose.</p><div class="blog-tip"><strong>Practical tip:</strong> Write down the ten questions your customers ask most often. Test each one before placing the chatbot on your website.</div></div></article>
-
-        <article class="blog-article" id="prepare-your-website"><header><small>Website scan</small><h2>How to prepare your website before scanning it</h2></header><div class="blog-copy"><figure class="blog-figure"><img src="/fise-blog-scan.jpg" width="960" height="552" alt="The Fise setup screen where a website is scanned" loading="lazy" decoding="async"><figcaption>The Fise setup screen where a website is scanned.</figcaption></figure><p>Your chatbot learns from the information it can read. If your website is clear and current, the chatbot has a much better starting point. You do not need a perfect website, but a quick tidy-up can prevent many poor answers.</p><h3>Check the pages that matter most</h3><ul><li>Make sure every service has a short, clear explanation.</li><li>Update prices, opening hours, phone numbers and email addresses.</li><li>Remove offers, team members or services that are no longer available.</li><li>Add a useful FAQ page for questions customers ask repeatedly.</li><li>Use clear page headings instead of vague marketing language.</li></ul><p>Also check that important information is written as normal page text. Details hidden inside an image may be difficult for a website scanner to understand.</p><p>After scanning, test the chatbot with real customer questions. If an answer is weak, improve the source page or add a short approved document, then update the website knowledge.</p><div class="blog-tip"><strong>Practical tip:</strong> Ask someone who does not work in your business to read the website. If they find something confusing, the chatbot may find it confusing too.</div></div></article>
-
-        <article class="blog-article" id="human-handover"><header><small>Customer support</small><h2>When should your chatbot hand over to a person?</h2></header><div class="blog-copy"><figure class="blog-figure"><img src="/fise-ui-leads.webp" width="1400" height="523" alt="The Fise leads dashboard with captured enquiries" loading="lazy" decoding="async"><figcaption>The Fise leads dashboard with captured enquiries.</figcaption></figure><p>A helpful chatbot should never pretend to know something it cannot confirm. Trust matters more than forcing an answer.</p><p>A human handover is useful when a question involves a complaint, a special quotation, private information, an unusual request or a decision only your team can make. It is also the right choice when the visitor clearly asks to speak to someone.</p><h3>Make the handover easy</h3><p>Use friendly language such as: “I’m unable to confirm that, but our team can help.” Then offer one clear next step. This could be a contact form, phone number, WhatsApp link or a short lead form inside the chatbot.</p><p>Do not make people repeat their entire question. If you collect a lead, include their original enquiry so your team already understands what they need.</p><div class="blog-tip"><strong>Practical tip:</strong> Decide who receives chatbot enquiries and how quickly they should respond. A good handover only works when a real person follows up.</div></div></article>
-
-        <article class="blog-article" id="measure-results"><header><small>Performance</small><h2>How to tell if your chatbot is helping your business</h2></header><div class="blog-copy"><figure class="blog-figure"><img src="/fise-ui-history.webp" width="1400" height="823" alt="A list of conversations in the Fise chat" loading="lazy" decoding="async"><figcaption>A list of conversations in the Fise chat.</figcaption></figure><p>You do not need a complicated report to understand whether your chatbot is useful. Start with a few practical questions.</p><ul><li>Are visitors using it?</li><li>Are common questions being answered correctly?</li><li>Are people clicking helpful links or completing enquiry forms?</li><li>Is your team receiving better information before following up?</li><li>Which questions still cannot be answered?</li></ul><p>Conversation numbers are useful, but they do not tell the full story. Ten well-qualified enquiries may be more valuable than hundreds of short conversations that go nowhere.</p><p>Review a small sample of conversations every month. Look for repeated questions, unclear answers and places where visitors leave. These patterns can improve both the chatbot and the website itself.</p><div class="blog-tip"><strong>Practical tip:</strong> Choose one clear goal for the chatbot, such as more quote requests or fewer repeated support questions. Measure that goal consistently.</div></div></article>
-
-        <article class="blog-article" id="keep-answers-accurate"><header><small>Maintenance</small><h2>How to keep chatbot answers accurate over time</h2></header><div class="blog-copy"><figure class="blog-figure"><img src="/fise-ui-answer.webp" width="1400" height="826" alt="A Fise chat answer based on the scanned website" loading="lazy" decoding="async"><figcaption>A Fise chat answer based on the scanned website.</figcaption></figure><p>Your business changes. Prices move, services are updated and team details change. A chatbot that was accurate six months ago may now give an old answer.</p><p>Set aside a short time each month to review the information your chatbot uses. You do not need to rebuild everything. Focus on the pages and documents most likely to change.</p><h3>A simple monthly check</h3><ul><li>Confirm prices, offers, opening hours and contact details.</li><li>Update the website knowledge after important website changes.</li><li>Test ten common customer questions.</li><li>Read a few recent conversations and note weak answers.</li><li>Remove old files or instructions that are no longer correct.</li></ul><p>When the chatbot cannot answer confidently, it should guide the visitor to support instead of guessing. This keeps the experience honest and protects customer trust.</p><div class="blog-tip"><strong>Practical tip:</strong> Add chatbot maintenance to an existing monthly business task. A regular fifteen-minute check is easier than fixing months of outdated information.</div></div></article>
-
-        <article class="blog-article" id="install-your-chatbot"><header><small>Installation</small><h2>How to add your Fise chatbot to your website</h2></header><div class="blog-copy"><p>Adding Fise to your website takes one copied line of code. You paste it once, and your assistant appears on every page. You do not need a developer, and you can remove it at any time.</p><p>Choose your website platform below. Each recording shows the exact screens, from copying your install code to saving the change.</p><div class="blog-tip"><strong>Before you start:</strong> in your Fise dashboard, open <em>Installation &amp; technical info</em> and copy your install code. You will paste the same code on every platform.</div>${FX_INSTALL_PLATFORMS.map((item) => `<h3>${item.name}</h3><figure class="blog-video"><video controls playsinline preload="none" poster="/fise-install-${item.key}.jpg" src="/fise-install-${item.key}.mp4" aria-label="${item.name} installation walkthrough"></video></figure><ol>${item.steps.map((step) => `<li>${step}</li>`).join("")}</ol>`).join("")}<p>Using another platform? Fise works anywhere you can add a script. Paste your install code just before the closing <code>&lt;/body&gt;</code> tag of your pages.</p></div></article>
-      </div>
-    </div></main>`,
+      blogPage({ title: "Simple ideas for better customer conversations", text: "Clear, honest advice to help you set up your website chatbot, keep its answers useful and turn more visits into real enquiries.", articles: FX_ARTICLES }),
       c
     );
   }
@@ -6085,7 +6108,7 @@ var WebsiteModule = (() => {
     return referenceShell(
       `${title} | Fise AI`,
       description,
-      html2`<main class="legal-reference"><div class="video-container"><article class="legal-document"><header class="legal-document-header"><div class="reference-eyebrow">Fise AI legal information</div><h1>${escapeWebsiteHtml(title)}</h1><p>${escapeWebsiteHtml(description)} Please read this document carefully.</p></header><div class="legal-copy">${renderLegalMarkdown(markdown)}</div></article></div></main>`,
+      legalPage({ title: escapeWebsiteHtml(title), text: `${escapeWebsiteHtml(description)} Please read this document carefully.`, body: renderLegalMarkdown(markdown) }),
       c
     );
   }
@@ -6114,7 +6137,7 @@ var WebsiteModule = (() => {
     return referenceShell(
       `${plan.name} checkout | Fise AI`,
       `Continue with the Fise AI ${plan.name} plan.`,
-      html2`<main class="simple-reference"><div class="video-container"><article class="checkout-card"><div class="reference-eyebrow">Fise AI checkout</div><h1>Continue with ${escapeWebsiteHtml(plan.name)}</h1><p>Your selected Fise AI plan is ready.</p><div class="checkout-summary"><strong>${escapeWebsiteHtml(plan.name)}</strong><span>${escapeWebsiteHtml(priceLabel)}</span></div><p>The secure payment link for this plan is being connected. Contact Fise AI and we will complete your setup without changing your selected plan.</p><a class="reference-button dark" href="mailto:${escapeWebsiteHtml(fxText(c, "contact_email"))}?subject=${subject}">Contact Fise AI</a> <a class="reference-button" href="/#pricing">Compare plans</a></article></div></main>`,
+      checkoutPage({ name: escapeWebsiteHtml(plan.name), price: escapeWebsiteHtml(priceLabel), mailto: `mailto:${escapeWebsiteHtml(fxText(c, "contact_email"))}?subject=${subject}` }),
       c,
       "",
       { noindex: true }
@@ -6127,7 +6150,7 @@ var WebsiteModule = (() => {
     return referenceShell(
       "Contact Fise AI",
       "Contact Fise AI for help with an AI website chatbot, setup or a plan.",
-      html2`<main class="contact-reference"><div class="video-container contact-layout"><section class="contact-intro"><div class="reference-eyebrow">Contact Fise AI</div><h1>Let’s make your website more helpful.</h1><p>Tell us what you need. Whether you are exploring Fise AI, setting up a chatbot or need support, we will point you in the right direction.</p><ul class="contact-points"><li>Ask about the right plan for your business.</li><li>Get help with chatbot setup or website scanning.</li><li>Share a question and our team will follow up.</li></ul></section><section class="contact-card">${message}<form method="post" action="/api/contact"><label for="contact-name">Your name<input id="contact-name" name="name" autocomplete="name" maxlength="120" required placeholder="Your name"></label><label for="contact-email">Email address<input id="contact-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@company.com"></label><label for="contact-business"><span class="fx-label">Business name <span>(optional)</span></span><input id="contact-business" name="business" autocomplete="organization" maxlength="160" placeholder="Your business"></label><label for="contact-message">How can we help?<textarea id="contact-message" name="message" maxlength="4000" required placeholder="Tell us a little about what you need."></textarea></label><div class="sr-only" aria-hidden="true"><label for="contact-website">Leave this field empty<input id="contact-website" name="website" tabindex="-1" autocomplete="off"></label></div><button class="reference-button dark" type="submit">Send message <span>→</span></button><p class="contact-note">We only use these details to respond to your query.</p></form></section></div></main>`,
+      contactPage({ message }),
       c
     );
   }

@@ -15,7 +15,8 @@ if('IntersectionObserver' in window&&!reduce){
 
 /* in-page links (#pricing etc.): show the content at once and land on the target without jumping */
 const revealAll=()=>{reveals.forEach((el)=>el.classList.add('is-visible','fx-no-anim'));doc.querySelector('.fx-flow')?.classList.add('is-visible')};
-const hashTarget=(hash)=>{if(!hash||hash.length<2)return null;try{return doc.getElementById(decodeURIComponent(hash.slice(1)))}catch(e){return null}};
+const ownLinks=!!doc.querySelector('main[data-page="blog"],main[data-page="help"]'); /* those pages open articles and topics themselves (v3/pages.js) */
+const hashTarget=(hash)=>{if(ownLinks||!hash||hash.length<2)return null;try{return doc.getElementById(decodeURIComponent(hash.slice(1)))}catch(e){return null}};
 const landOn=(el,smooth)=>{if(!el)return;revealAll();el.scrollIntoView({behavior:smooth&&!reduce?'smooth':'instant',block:'start'})};
 if(hashTarget(location.hash)){
   revealAll();
